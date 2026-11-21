@@ -18,6 +18,8 @@ dependencies = [
     "numpy>=1.26",
     "pillow>=10",
     "imageio-ffmpeg>=0.5",
+    "nibabel>=5.0",
+    "SimpleITK>=2.3",
 ]
 
 [project.optional-dependencies]

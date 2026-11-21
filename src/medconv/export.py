@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from .model import Series
 from .render import render_frame, resolve_window, to_pil
-from .video import transcode_to_mp4, write_mp4
+from .video import Mp4Writer, iter_video_frames, transcode_to_mp4
 
 IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "tiff": "TIFF"}
 VIDEO_FORMATS = {"mp4", "gif"}
@@ -61,52 +63,103 @@ def export_series(
         if not fmts:
             return written
 
-    series.ensure_decoded()
-    win = resolve_window(series, window)
-    images: list[Image.Image] = [
-        to_pil(render_frame(series, i, win, invert), series.pixel_aspect, scale, fix_aspect)
-        for i in range(series.num_frames)
-    ]
-
-    for fmt in fmts:
-        if fmt in IMAGE_FORMATS:
-            written += _write_images(images, outdir, series.label, fmt)
-        elif fmt == "mp4":
-            dst = outdir / f"{series.label}.mp4"
-            import numpy as np
-
-            write_mp4([np.asarray(im) for im in images], dst, rate)
-            written.append(dst)
-        elif fmt == "gif":
-            dst = outdir / f"{series.label}.gif"
-            frames = [im.convert("RGB") if im.mode not in ("L", "RGB") else im for im in images]
-            frames[0].save(
-                dst,
-                save_all=True,
-                append_images=frames[1:],
-                duration=max(20, round(1000.0 / rate)),
-                loop=0,
-                optimize=False,
-            )
-            written.append(dst)
-        else:
-            raise ValueError(f"unknown format '{fmt}'")
+    images = _iter_images(series, window, invert, scale, fix_aspect)
+    sinks = [_make_sink(fmt, outdir, series.label, rate) for fmt in fmts]
+    count = 0
+    for im in images:
+        count += 1
+        for sink in sinks:
+            sink.add(im)
+    for sink in sinks:
+        written += sink.close(count)
     return written
 
 
-def _write_images(images: list[Image.Image], outdir: Path, label: str, fmt: str) -> list[Path]:
-    pil_fmt = IMAGE_FORMATS[fmt]
-    opts = {"quality": 95} if fmt == "jpg" else {}
-    if len(images) == 1:
-        dst = outdir / f"{label}.{fmt}"
-        images[0].save(dst, pil_fmt, **opts)
-        return [dst]
-    folder = outdir / label
-    folder.mkdir(parents=True, exist_ok=True)
-    width = max(4, len(str(len(images))))
-    out = []
-    for i, im in enumerate(images, 1):
-        dst = folder / f"{label}_{i:0{width}d}.{fmt}"
-        im.save(dst, pil_fmt, **opts)
-        out.append(dst)
-    return out
+def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool) -> Iterator[Image.Image]:
+    """Rendered frames, streamed from disk for plain/encapsulated video."""
+    if series.frames is None and series.video_file is not None:
+        for frame in iter_video_frames(series.video_file):
+            yield to_pil(frame, series.pixel_aspect, scale, fix_aspect)
+        return
+    series.ensure_decoded()
+    win = resolve_window(series, window)
+    for i in range(series.num_frames):
+        yield to_pil(render_frame(series, i, win, invert), series.pixel_aspect, scale, fix_aspect)
+
+
+class _ImageSink:
+    def __init__(self, outdir: Path, label: str, fmt: str):
+        self.outdir, self.label, self.fmt = outdir, label, fmt
+        self.paths: list[Path] = []
+        self.folder = outdir / label
+
+    def add(self, im: Image.Image) -> None:
+        # Write into a sub-folder; a single frame is moved up on close().
+        self.folder.mkdir(parents=True, exist_ok=True)
+        dst = self.folder / f"{self.label}_{len(self.paths) + 1:05d}.{self.fmt}"
+        im.save(dst, IMAGE_FORMATS[self.fmt], **({"quality": 95} if self.fmt == "jpg" else {}))
+        self.paths.append(dst)
+
+    def close(self, count: int) -> list[Path]:
+        if len(self.paths) == 1:
+            single = self.outdir / f"{self.label}.{self.fmt}"
+            self.paths[0].replace(single)
+            try:
+                self.folder.rmdir()
+            except OSError:
+                pass
+            return [single]
+        width = max(4, len(str(len(self.paths))))
+        final = []
+        for i, p in enumerate(self.paths, 1):
+            q = p.with_name(f"{self.label}_{i:0{width}d}.{self.fmt}")
+            if q != p:
+                p.replace(q)
+            final.append(q)
+        return final
+
+
+class _Mp4Sink:
+    def __init__(self, dst: Path, fps: float):
+        self.dst, self.fps = dst, fps
+        self.writer: Mp4Writer | None = None
+
+    def add(self, im: Image.Image) -> None:
+        arr = np.asarray(im)
+        if self.writer is None:
+            self.writer = Mp4Writer(self.dst, arr.shape[1], arr.shape[0], self.fps)
+        self.writer.add(arr)
+
+    def close(self, count: int) -> list[Path]:
+        if self.writer is None:
+            return []
+        self.writer.close()
+        return [self.dst]
+
+
+class _GifSink:
+    def __init__(self, dst: Path, fps: float):
+        self.dst, self.fps = dst, fps
+        self.frames: list[Image.Image] = []
+
+    def add(self, im: Image.Image) -> None:
+        self.frames.append(im if im.mode in ("L", "RGB") else im.convert("RGB"))
+
+    def close(self, count: int) -> list[Path]:
+        if not self.frames:
+            return []
+        self.frames[0].save(
+            self.dst, save_all=True, append_images=self.frames[1:],
+            duration=max(20, round(1000.0 / self.fps)), loop=0, optimize=False,
+        )
+        return [self.dst]
+
+
+def _make_sink(fmt: str, outdir: Path, label: str, fps: float):
+    if fmt in IMAGE_FORMATS:
+        return _ImageSink(outdir, label, fmt)
+    if fmt == "mp4":
+        return _Mp4Sink(outdir / f"{label}.mp4", fps)
+    if fmt == "gif":
+        return _GifSink(outdir / f"{label}.gif", fps)
+    raise ValueError(f"unknown format '{fmt}'")

@@ -10,6 +10,7 @@ from pathlib import Path
 from . import __version__
 from .export import ALL_FORMATS, export_series
 from .loader import collect_files, load
+from .reformat import PLANES, available_planes, reformat
 from .render import CT_PRESETS, WINDOW_MODES
 
 
@@ -25,10 +26,15 @@ def cmd_info(args) -> int:
     for s in series:
         i = s.info
         rows, cols = s.shape
-        print(f"{s.label}  [{s.kind}]")
-        print(f"  modality      {s.modality}   {i.get('sop_class', '')}")
-        print(f"  syntax        {i.get('transfer_syntax', '')}")
-        print(f"  size          {cols}x{rows}, {s.num_frames} frame(s), {i.get('photometric')}, {i.get('bits_stored')} bit")
+        print(f"{s.label}  [{s.kind}]  {i.get('format', 'DICOM')}")
+        if s.modality:
+            print(f"  modality      {s.modality}   {i.get('sop_class', '')}")
+        if i.get("transfer_syntax"):
+            print(f"  syntax        {i['transfer_syntax']}")
+        extra = f", {i['photometric']}, {i['bits_stored']} bit" if i.get("photometric") else ""
+        print(f"  size          {cols}x{rows}, {s.num_frames} frame(s){extra}")
+        if s.spacing:
+            print(f"  spacing mm    slice {s.spacing[0]:g}, row {s.spacing[1]:g}, col {s.spacing[2]:g}")
         if s.fps:
             print(f"  fps           {s.fps:.2f}")
         if s.default_window:
@@ -69,8 +75,14 @@ def cmd_convert(args) -> int:
     invert = True if args.invert else (False if args.no_invert else None)
     failures = 0
     burned: list[str] = []
+    jobs = []
     for s in series:
-        if isinstance(window, str) and window in CT_PRESETS and s.modality != "CT":
+        for plane in args.plane or ["acquired"]:
+            if plane != "acquired" and plane not in available_planes(s):
+                continue
+            jobs.append(reformat(s, plane) if plane != "acquired" else s)
+    for s in jobs:
+        if isinstance(window, str) and window in CT_PRESETS and s.modality not in ("CT", ""):
             print(f"warning: {s.label}: preset '{window}' is meant for CT (HU), modality is {s.modality}", file=sys.stderr)
         try:
             paths = export_series(
@@ -142,6 +154,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--scale", type=float, default=1.0, help="resize factor (e.g. 4 for small NM images)")
     sp.add_argument("--fps", type=float, help="override frame rate for video output")
     sp.add_argument("--no-aspect", action="store_true", help="do not correct non-square pixels")
+    sp.add_argument("-p", "--plane", action="append", choices=PLANES,
+                    help="reformat volumes (repeatable): acquired (default), axial, coronal, sagittal")
     sp.add_argument("-v", "--verbose", action="store_true")
     sp.set_defaults(func=cmd_convert)
 

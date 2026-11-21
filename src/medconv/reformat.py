@@ -1,0 +1,67 @@
+"""Orthogonal reformats (MPR) of grayscale volumes, without interpolation.
+
+Rendering corrects the non-square pixels through ``pixel_aspect``, so a thick-slice
+CT still looks anatomically proportioned in coronal/sagittal views.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+
+from .model import Series
+
+PLANES = ("acquired", "axial", "coronal", "sagittal")
+_AXIS_PLANE = {0: "sagittal", 1: "coronal", 2: "axial"}  # plane perpendicular to x / y / z
+
+
+def _axes(series: Series) -> tuple[int, int, int]:
+    """Dominant patient axis (0=x,1=y,2=z) along which the column index grows, the row index grows, and slices advance."""
+    axes = series.info.get("plane_axes")
+    if isinstance(axes, (list, tuple)) and len(axes) == 3:
+        return tuple(int(a) for a in axes)  # type: ignore[return-value]
+    return (0, 1, 2)  # non-DICOM loaders produce axial stacks
+
+
+def acquired_plane(series: Series) -> str:
+    return _AXIS_PLANE[_axes(series)[2]]
+
+
+def available_planes(series: Series) -> list[str]:
+    if series.is_color or series.kind != "volume" or series.num_frames < 2:
+        return ["acquired"]
+    return ["acquired", "axial", "coronal", "sagittal"]
+
+
+def reformat(series: Series, plane: str) -> Series:
+    """Return ``series`` resliced along ``plane`` (a new Series sharing no state)."""
+    if plane not in PLANES:
+        raise ValueError(f"unknown plane '{plane}', use one of {', '.join(PLANES)}")
+    if plane == "acquired" or plane not in available_planes(series):
+        return series
+    row_axis, col_axis, normal_axis = _axes(series)
+    if plane == _AXIS_PLANE[normal_axis]:
+        return series
+    frames = series.ensure_decoded()
+    s_slice, s_row, s_col = series.spacing or (1.0, 1.0, 1.0)
+
+    if plane == _AXIS_PLANE[col_axis]:
+        # keep rows of the stack fixed: each output frame is frames[:, r, :]
+        out = frames[::-1].transpose(1, 0, 2)
+        spacing = (s_row, s_slice, s_col)
+    elif plane == _AXIS_PLANE[row_axis]:
+        out = frames[::-1].transpose(2, 0, 1)
+        spacing = (s_col, s_slice, s_row)
+    else:  # pragma: no cover - axes are a permutation, one branch always matches
+        return series
+    _, r, c = spacing
+    return replace(
+        series,
+        label=f"{series.label}_{plane[:3]}",
+        frames=np.ascontiguousarray(out),
+        spacing=spacing,
+        pixel_aspect=r / c if r > 0 and c > 0 else 1.0,
+        plane=plane,
+        info={**series.info, "frames": out.shape[0], "rows": out.shape[1], "columns": out.shape[2]},
+    )

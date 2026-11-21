@@ -30,6 +30,8 @@ class Series:
     default_window: tuple[float, float] | None = None
     invert: bool = False
     pixel_aspect: float = 1.0  # physical height / width of one pixel
+    spacing: tuple[float, float, float] | None = None  # (slice, row, column) in mm
+    plane: str = "acquired"
     burned_in_risk: bool = False
     video_file: Path | None = None
     source_files: list[Path] = field(default_factory=list)

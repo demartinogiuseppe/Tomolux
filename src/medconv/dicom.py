@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import tempfile
 import warnings
 from collections import defaultdict
 from pathlib import Path
@@ -18,6 +17,7 @@ from pydicom.pixels import apply_color_lut, apply_modality_lut
 from pydicom.uid import MPEGTransferSyntaxes
 
 from .model import Series
+from .tempfiles import private_tempdir
 
 # Modalities that are normally acquired as time sequences.
 CINE_MODALITIES = {"US", "IVUS", "XA", "RF", "ES", "GM", "XC", "OP", "IO"}
@@ -131,7 +131,8 @@ def _fps(ds: Dataset) -> float | None:
     return None
 
 
-def _pixel_aspect(ds: Dataset) -> float:
+def _pixel_spacing(ds: Dataset) -> tuple[float, float] | None:
+    """(row, column) spacing in mm, if known."""
     spacing = ds.get("PixelSpacing") or ds.get("ImagerPixelSpacing")
     if spacing is None:
         measures = _functional(ds, "PixelMeasuresSequence", 0)
@@ -141,9 +142,37 @@ def _pixel_aspect(ds: Dataset) -> float:
         try:
             row, col = float(spacing[0]), float(spacing[1])
             if row > 0 and col > 0:
-                return row / col
+                return row, col
         except (TypeError, ValueError):
             pass
+    return None
+
+
+def _slice_spacing(ds: Dataset) -> float | None:
+    for src in (ds, _functional(ds, "PixelMeasuresSequence", 0)):
+        if src is None:
+            continue
+        for key in ("SpacingBetweenSlices", "SliceThickness"):
+            try:
+                v = float(src.get(key) or 0)
+            except (TypeError, ValueError):
+                v = 0
+            if v > 0:
+                return v
+    return None
+
+
+def _spacing(ds: Dataset, slice_spacing: float | None = None) -> tuple[float, float, float] | None:
+    ps = _pixel_spacing(ds)
+    if ps is None:
+        return None
+    return (slice_spacing or _slice_spacing(ds) or ps[1], ps[0], ps[1])
+
+
+def _pixel_aspect(ds: Dataset) -> float:
+    ps = _pixel_spacing(ds)
+    if ps is not None:
+        return ps[0] / ps[1]
     par = ds.get("PixelAspectRatio")
     if par is not None and len(par) == 2:
         try:
@@ -215,7 +244,7 @@ def decode_dataset(ds: Dataset) -> tuple[np.ndarray, bool]:
 def _extract_video(ds: Dataset, path: Path) -> Path:
     ts = str(ds.file_meta.TransferSyntaxUID)
     ext = _VIDEO_EXT.get(ts, ".h264")
-    tmpdir = Path(tempfile.mkdtemp(prefix="medconv_"))
+    tmpdir = private_tempdir()
     out = tmpdir / f"{_short_hash(str(path))}{ext}"
     with open(out, "wb") as fh:
         for frag in generate_fragments(ds.PixelData):
@@ -239,7 +268,24 @@ def _summary(ds: Dataset) -> dict[str, object]:
         "pixel_spacing": [float(v) for v in ds.get("PixelSpacing", [])] or None,
         "manufacturer": str(ds.get("Manufacturer", "")),
         "series_description": str(ds.get("SeriesDescription", "")),
+        "plane_axes": _plane_axes(ds),
     }
+
+
+def _plane_axes(ds: Dataset) -> list[int] | None:
+    """Dominant axis of column-index direction, row-index direction and slice normal."""
+    iop = ds.get("ImageOrientationPatient")
+    if iop is None:
+        item = _functional(ds, "PlaneOrientationSequence", 0)
+        iop = item.get("ImageOrientationPatient") if item is not None else None
+    if iop is None or len(iop) != 6:
+        return None
+    try:
+        r, c = np.array(iop[:3], float), np.array(iop[3:], float)
+    except (TypeError, ValueError):
+        return None
+    axes = [int(np.argmax(np.abs(r))), int(np.argmax(np.abs(c))), int(np.argmax(np.abs(np.cross(r, c))))]
+    return axes if len(set(axes)) == 3 else None
 
 
 def load_dicom_file(path: Path) -> Series:
@@ -256,6 +302,7 @@ def load_dicom_file(path: Path) -> Series:
         default_window=_default_window(ds),
         invert=str(ds.get("PhotometricInterpretation", "")) == "MONOCHROME1",
         pixel_aspect=_pixel_aspect(ds),
+        spacing=_spacing(ds),
         burned_in_risk=_burned_in_risk(ds),
         source_files=[path],
         info=info,
@@ -334,17 +381,22 @@ def load_series(paths: list[Path]) -> list[Series]:
             continue
         members.sort(key=lambda m: _stack_key(m[1], m[0]))
         frames, used = [], []
-        for p, _hdr in members:
+        for p, hdr in members:
             try:
-                ds = pydicom.dcmread(p)
-                f, _ = decode_dataset(ds)
+                f, _ = decode_dataset(pydicom.dcmread(p))
                 frames.append(f[0])
-                used.append((p, ds))
+                used.append((p, hdr))
             except Exception as exc:  # noqa: BLE001
                 warnings.warn(f"skipping {p.name}: {exc}")
         if not frames:
             continue
         first = used[0][1]
+        positions = [_slice_position(h) for _, h in used]
+        gap = None
+        if len(positions) > 1 and all(v is not None for v in positions):
+            diffs = np.abs(np.diff(positions))
+            diffs = diffs[diffs > 1e-4]
+            gap = float(np.median(diffs)) if diffs.size else None
         modality = str(first.get("Modality", "OT") or "OT")
         fps = _fps(first)
         kind = "cine" if modality in CINE_MODALITIES or fps else "volume"
@@ -360,6 +412,7 @@ def load_series(paths: list[Path]) -> list[Series]:
                 default_window=_default_window(first),
                 invert=str(first.get("PhotometricInterpretation", "")) == "MONOCHROME1",
                 pixel_aspect=_pixel_aspect(first),
+                spacing=_spacing(first, gap),
                 burned_in_risk=_burned_in_risk(first),
                 source_files=[p for p, _ in used],
                 info=info,
