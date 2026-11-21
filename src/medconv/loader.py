@@ -38,7 +38,8 @@ def load(inputs: list[Path], recursive: bool = True) -> tuple[list[Series], list
             try:
                 series.extend(LOADERS[kind](f))
             except Exception as exc:  # noqa: BLE001 - report and continue with other files
-                warnings.warn(f"skipping {f.name}: {exc}")
+                first = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+                warnings.warn(f"skipping {f.name}: {first}")
         elif is_companion(f, file_set):
             continue
         elif is_dicom(f):

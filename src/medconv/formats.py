@@ -1,4 +1,4 @@
-"""Non-DICOM inputs: NIfTI/Analyze, ITK formats (NRRD, MetaImage, MINC...), Interfile, plain video.
+"""Non-DICOM inputs: NIfTI/Analyze, ITK formats (NRRD, MetaImage, GIPL), Interfile, plain video.
 
 Volumes are reoriented so that every loader returns the same convention as DICOM
 axial stacks: slice index increases towards the head, image rows go anterior to
@@ -14,9 +14,11 @@ from pathlib import Path
 import numpy as np
 
 from .model import Series
+from .security import FFMPEG_INPUT_PARAMS, UnsafeReference, check_size, contained_file
 
 NIFTI_SUFFIXES = (".nii", ".nii.gz", ".mgz", ".mgh")  # nibabel also reads FreeSurfer MGH
-ITK_SUFFIXES = (".nrrd", ".nhdr", ".mha", ".mhd", ".mnc", ".mnc2", ".gipl", ".gipl.gz")
+# MINC is not accepted: MINC2 is HDF5, whose external-storage datasets can reference arbitrary files.
+ITK_SUFFIXES = (".nrrd", ".nhdr", ".mha", ".mhd", ".gipl", ".gipl.gz")
 INTERFILE_SUFFIXES = (".hv", ".h33", ".h00")
 VIDEO_SUFFIXES = (".mp4", ".m4v", ".mov", ".avi", ".mkv", ".webm", ".wmv", ".mpg", ".mpeg", ".m2v", ".ts", ".h264", ".hevc")
 # Raw data files that belong to a header file next to them.
@@ -110,6 +112,7 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
         img = nib.as_closest_canonical(img)  # RAS+
     except Exception:  # noqa: BLE001 - Analyze without orientation: keep voxel order
         pass
+    check_size(float(np.prod(img.shape)) * 4, f"{fmt} volume")
     data = np.asarray(img.dataobj, dtype=np.float32)
     slope, inter = img.header.get_slope_inter() if hasattr(img.header, "get_slope_inter") else (None, None)
     if slope not in (None, 0, 1) or inter not in (None, 0):
@@ -152,7 +155,12 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
 def load_itk(path: Path) -> list[Series]:
     import SimpleITK as sitk
 
-    img = sitk.ReadImage(str(path))
+    check_itk_header(path)
+    reader = sitk.ImageFileReader()
+    reader.SetFileName(str(path))
+    reader.ReadImageInformation()
+    check_size(float(np.prod(reader.GetSize())) * max(1, reader.GetNumberOfComponents()) * 4, "volume")
+    img = reader.Execute()
     ncomp = img.GetNumberOfComponentsPerPixel()
     if img.GetDimension() == 4:
         img = img[:, :, :, 0]
@@ -182,6 +190,44 @@ def load_itk(path: Path) -> list[Series]:
     return [_volume_series(label, arr.astype(np.float32), spacing, info, path)]
 
 
+_DATAFILE_KEYS = re.compile(r"^\s*(ElementDataFile|data\s*file|datafile)\s*[:=]+\s*(.*?)\s*$", re.IGNORECASE)
+
+
+def check_itk_header(path: Path) -> None:
+    """Refuse MetaImage/NRRD headers whose data files lie outside the header's folder.
+
+    ``.mhd``/``.mha`` (ElementDataFile) and ``.nhdr``/``.nrrd`` (data file) may name a
+    separate file, a ``LIST`` of files or a printf-style pattern. Every concrete name
+    must resolve inside the header's folder.
+    """
+    with open(path, "rb") as fh:
+        head = fh.read(65536)
+    lines = head.decode("latin-1", errors="replace").splitlines()
+    for i, line in enumerate(lines):
+        m = _DATAFILE_KEYS.match(line)
+        if not m:
+            continue
+        value = m.group(2)
+        word = value.split()[0].upper() if value.split() else ""
+        if word == "LOCAL":
+            return
+        if word == "LIST":
+            names = [ln.strip() for ln in lines[i + 1:] if ln.strip()]
+            if not names:
+                raise UnsafeReference(f"{path.name}: empty data file list")
+            for n in names:
+                contained_file(path, n)
+            return
+        if "%" in value:  # pattern: "name%03d.raw min max step [dim]"
+            prefix = value.split()[0].split("%", 1)[0].replace("\\", "/")
+            base = path.parent.resolve()
+            if Path(prefix).is_absolute() or not (base / (prefix or ".")).resolve().is_relative_to(base):
+                raise UnsafeReference(f"{path.name}: data file pattern {value.split()[0]!r} is outside the header's folder")
+            return
+        contained_file(path, value)
+        return
+
+
 # --------------------------------------------------------------------------- Interfile
 
 _KEY = re.compile(r"^\s*!?\s*(.*?)\s*:=\s*(.*?)\s*$")
@@ -209,12 +255,11 @@ def load_interfile(path: Path) -> list[Series]:
     data_name = _hget(hdr, "name of data file")
     if not data_name:
         raise ValueError(f"{path.name}: Interfile header without 'name of data file'")
-    data_path = (path.parent / data_name.strip()).resolve()
-    if not data_path.exists():
-        alt = path.parent / Path(data_name.replace("\\", "/")).name
-        data_path = alt if alt.exists() else data_path
-    if not data_path.exists():
-        raise ValueError(f"{path.name}: data file '{data_name}' not found")
+    try:
+        data_path = contained_file(path, data_name)
+    except UnsafeReference:
+        # Many NM exports store a Windows path; accept it only if the file sits next to the header.
+        data_path = contained_file(path, Path(data_name.replace("\\", "/")).name)
 
     cols = int(_hget(hdr, "matrix size [1]", "matrix size[1]", default="0"))
     rows = int(_hget(hdr, "matrix size [2]", "matrix size[2]", default="0"))
@@ -234,6 +279,7 @@ def load_interfile(path: Path) -> list[Series]:
     else:
         kind_char = "u"
     dtype = np.dtype(f"{'<' if order.startswith('LITTLE') else '>'}{kind_char}{nbytes}")
+    check_size(data_path.stat().st_size / max(1, nbytes) * 4, "Interfile data")
     raw = np.fromfile(data_path, dtype=dtype, offset=offset)
     per = rows * cols
     declared = _hget(hdr, "total number of images", "number of images/energy window",
@@ -278,7 +324,7 @@ def load_interfile(path: Path) -> list[Series]:
 def load_video(path: Path) -> list[Series]:
     import imageio_ffmpeg
 
-    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="rgb24")
+    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="rgb24", input_params=FFMPEG_INPUT_PARAMS)
     meta = next(reader)
     reader.close()
     w, h = meta["size"]

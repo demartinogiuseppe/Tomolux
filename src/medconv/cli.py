@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import warnings
 from pathlib import Path
@@ -12,10 +13,11 @@ from .export import ALL_FORMATS, export_series
 from .loader import collect_files, load
 from .reformat import PLANES, available_planes, reformat
 from .render import CT_PRESETS, WINDOW_MODES
+from .security import printable
 
 
 def _warn_fmt(message, category, filename, lineno, file=None, line=None):
-    return f"warning: {message}\n"
+    return f"warning: {printable(message)}\n"
 
 
 warnings.formatwarning = _warn_fmt
@@ -42,7 +44,7 @@ def cmd_info(args) -> int:
         if abs(s.pixel_aspect - 1) > 1e-3:
             print(f"  pixel aspect  {s.pixel_aspect:.3f}")
         if i.get("series_description"):
-            print(f"  description   {i['series_description']}")
+            print(f"  description   {printable(i['series_description'])}")
         print(f"  files         {len(s.source_files)}")
         if s.burned_in_risk:
             print("  note          may contain burned-in text (patient data in pixels)")
@@ -91,7 +93,7 @@ def cmd_convert(args) -> int:
             )
         except Exception as exc:  # noqa: BLE001 - keep going with the other series
             failures += 1
-            print(f"error: {s.label}: {exc}", file=sys.stderr)
+            print(f"error: {s.label}: {printable(exc)}", file=sys.stderr)
             continue
         summary = ", ".join(sorted({p.suffix[1:] for p in paths}))
         print(f"{s.label} [{s.kind}, {s.num_frames} frame(s)] -> {len(paths)} file(s) ({summary})")
@@ -102,7 +104,7 @@ def cmd_convert(args) -> int:
               "check before sharing", file=sys.stderr)
     if other and args.verbose:
         for p in other:
-            print(f"skipped (unsupported): {p}", file=sys.stderr)
+            print(f"skipped (unsupported): {printable(p)}", file=sys.stderr)
     return 1 if failures else 0
 
 
@@ -125,7 +127,8 @@ def cmd_anonymize(args) -> int:
         return 1
     import secrets
 
-    salt = args.salt or secrets.token_hex(16)  # random by default: no shared/public salt
+    # random by default; MEDCONV_SALT avoids exposing the secret in shell history / process list
+    salt = args.salt or os.environ.get("MEDCONV_SALT") or secrets.token_hex(16)
     warn = 0
     for n, src in enumerate(files, 1):
         dst = args.output / f"IM{n:05d}.dcm"
@@ -133,7 +136,7 @@ def cmd_anonymize(args) -> int:
             if anonymize_file(src, dst, salt=salt):
                 warn += 1
         except Exception as exc:  # noqa: BLE001
-            print(f"error: {src}: {exc}", file=sys.stderr)
+            print(f"error: {printable(src)}: {printable(exc)}", file=sys.stderr)
     print(f"{len(files)} file(s) written to {args.output}")
     if warn:
         print(f"note: {warn} file(s) may have burned-in text; pixel data was not modified", file=sys.stderr)

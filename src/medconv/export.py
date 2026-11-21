@@ -10,6 +10,7 @@ from PIL import Image
 
 from .model import Series
 from .render import render_frame, resolve_window, to_pil
+from .security import output_path, safe_name
 from .video import Mp4Writer, iter_video_frames, transcode_to_mp4
 
 IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "tiff": "TIFF"}
@@ -47,6 +48,7 @@ def export_series(
 
     written: list[Path] = []
     rate = fps or series.fps or DEFAULT_FPS[series.kind]
+    label = safe_name(series.label)
 
     # Encapsulated video straight to MP4: transcode the bitstream, no decode round-trip.
     if (
@@ -56,7 +58,7 @@ def export_series(
         and scale == 1.0
         and fps is None
     ):
-        dst = outdir / f"{series.label}.mp4"
+        dst = output_path(outdir, f"{label}.mp4")
         transcode_to_mp4(series.video_file, dst)
         written.append(dst)
         fmts.remove("mp4")
@@ -64,7 +66,7 @@ def export_series(
             return written
 
     images = _iter_images(series, window, invert, scale, fix_aspect)
-    sinks = [_make_sink(fmt, outdir, series.label, rate) for fmt in fmts]
+    sinks = [_make_sink(fmt, outdir, label, rate) for fmt in fmts]
     count = 0
     for im in images:
         count += 1
@@ -91,7 +93,7 @@ class _ImageSink:
     def __init__(self, outdir: Path, label: str, fmt: str):
         self.outdir, self.label, self.fmt = outdir, label, fmt
         self.paths: list[Path] = []
-        self.folder = outdir / label
+        self.folder = output_path(outdir, label)
 
     def add(self, im: Image.Image) -> None:
         # Write into a sub-folder; a single frame is moved up on close().
@@ -102,7 +104,7 @@ class _ImageSink:
 
     def close(self, count: int) -> list[Path]:
         if len(self.paths) == 1:
-            single = self.outdir / f"{self.label}.{self.fmt}"
+            single = output_path(self.outdir, f"{self.label}.{self.fmt}")
             self.paths[0].replace(single)
             try:
                 self.folder.rmdir()
@@ -159,7 +161,7 @@ def _make_sink(fmt: str, outdir: Path, label: str, fps: float):
     if fmt in IMAGE_FORMATS:
         return _ImageSink(outdir, label, fmt)
     if fmt == "mp4":
-        return _Mp4Sink(outdir / f"{label}.mp4", fps)
+        return _Mp4Sink(output_path(outdir, f"{label}.mp4"), fps)
     if fmt == "gif":
-        return _GifSink(outdir / f"{label}.gif", fps)
+        return _GifSink(output_path(outdir, f"{label}.gif"), fps)
     raise ValueError(f"unknown format '{fmt}'")

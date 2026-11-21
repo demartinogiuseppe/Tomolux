@@ -1,7 +1,7 @@
 # medconv
 
 Viewer and converter for medical imaging files. It reads DICOM (ultrasound, CT, MR,
-nuclear medicine, angiography, endoscopy, ...), NIfTI, Analyze, MGH, NRRD, MetaImage, MINC,
+nuclear medicine, angiography, endoscopy, ...), NIfTI, Analyze, MGH, NRRD, MetaImage,
 Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP4 / GIF**.
 
 > **Not a medical device — not for diagnostic use.** Output is for viewing, teaching and
@@ -12,7 +12,7 @@ Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP
 | Stage | Content | State |
 |---|---|---|
 | 1 | Core library + CLI: DICOM → PNG/JPEG/TIFF/MP4/GIF, windowing, batch, anonymization | done |
-| 2 | More inputs: NIfTI/Analyze/MGH, NRRD/MetaImage/MINC, Interfile, plain video; MPR reformats | done |
+| 2 | More inputs: NIfTI/Analyze/MGH, NRRD/MetaImage, Interfile, plain video; MPR reformats | done |
 | 3 | Desktop player (PySide6): series browser, scroll/cine playback, window/level, planes, export | done |
 
 ## Install
@@ -75,8 +75,8 @@ medconv anonymize exam/ -o anon/ --salt my-secret    # same UIDs mapping across 
 |---|---|---|
 | DICOM | any (detected by content) | single/multi-frame, series, encapsulated MPEG-2/H.264/HEVC |
 | NIfTI / Analyze / MGH | `.nii`, `.nii.gz`, `.hdr`+`.img`, `.mgz` | reoriented to radiological view; 4D gives a volume + a time cine |
-| ITK formats | `.nrrd`, `.nhdr`, `.mha`, `.mhd`, `.mnc`, `.gipl` | via SimpleITK, reoriented to LPS |
-| Interfile (NM) | `.hv`, `.h33`, `.hdr` + data file | static, dynamic, gated, tomographic |
+| ITK formats | `.nrrd`, `.nhdr`, `.mha`, `.mhd`, `.gipl` | via SimpleITK, reoriented to LPS; data files must be in the same folder |
+| Interfile (NM) | `.hv`, `.h33`, `.hdr` + data file (same folder) | static, dynamic, gated, tomographic |
 | Video | `.mp4`, `.avi`, `.mov`, `.mkv`, `.mpg`, `.wmv`, ... | streamed, never fully loaded for export; audio dropped |
 
 ### What is handled
@@ -94,6 +94,7 @@ medconv anonymize exam/ -o anon/ --salt my-secret    # same UIDs mapping across 
 - PNG/JPEG/MP4 are written without any DICOM metadata.
 - **Burned-in text** (common in ultrasound and screenshots) stays in the pixels. `medconv` warns when this is likely.
 - `anonymize` is pseudonymisation in GDPR terms.
+- Hostile input files are handled defensively: see [docs/SECURITY.md](docs/SECURITY.md).
 - Details: [docs/LEGAL.md](docs/LEGAL.md). Dependency licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Development

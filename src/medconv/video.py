@@ -8,6 +8,8 @@ from pathlib import Path
 import imageio_ffmpeg
 import numpy as np
 
+from .security import FFMPEG_INPUT_PARAMS, check_size
+
 
 def ffmpeg_exe() -> str:
     return imageio_ffmpeg.get_ffmpeg_exe()
@@ -18,7 +20,7 @@ MAX_DECODE_BYTES = 3 * 1024**3
 
 def iter_video_frames(path: Path):
     """Yield RGB uint8 frames one at a time."""
-    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="rgb24")
+    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="rgb24", input_params=FFMPEG_INPUT_PARAMS)
     meta = next(reader)
     w, h = meta["size"]
     try:
@@ -33,7 +35,7 @@ def decode_video(path: Path, max_bytes: int = MAX_DECODE_BYTES) -> tuple[np.ndar
 
     Raises ``MemoryError`` beyond ``max_bytes``; exporting still works by streaming.
     """
-    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="rgb24")
+    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="rgb24", input_params=FFMPEG_INPUT_PARAMS)
     meta = next(reader)
     w, h = meta["size"]
     frames, total = [], 0
@@ -93,7 +95,7 @@ def write_mp4(frames: list[np.ndarray], path: Path, fps: float, crf: int = 18) -
 def transcode_to_mp4(src: Path, dst: Path, crf: int = 18) -> None:
     """Re-encode an extracted bitstream (MPEG-2/H.264/HEVC) to a standard MP4."""
     cmd = [
-        ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(src),
+        ffmpeg_exe(), "-y", "-loglevel", "error", *FFMPEG_INPUT_PARAMS, "-i", str(src),
         "-map", "0:v:0", "-map_metadata", "-1",
         "-c:v", "libx264", "-crf", str(crf), "-pix_fmt", "yuv420p",
         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",

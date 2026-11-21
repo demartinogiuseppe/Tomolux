@@ -17,6 +17,7 @@ from pydicom.pixels import apply_color_lut, apply_modality_lut
 from pydicom.uid import MPEGTransferSyntaxes
 
 from .model import Series
+from .security import check_size, safe_name
 from .tempfiles import private_tempdir
 
 # Modalities that are normally acquired as time sequences.
@@ -66,7 +67,7 @@ def _label(ds: Dataset, fallback: str, suffix: str = "") -> str:
     except (TypeError, ValueError):
         num = "S000"
     uid = str(ds.get("SeriesInstanceUID", "") or fallback)
-    return f"{modality}_{num}_{_short_hash(uid + suffix)}"
+    return f"{safe_name(modality, 'OT', 16)}_{num}_{_short_hash(uid + suffix)}"
 
 
 def _first(value):
@@ -222,6 +223,8 @@ def decode_dataset(ds: Dataset) -> tuple[np.ndarray, bool]:
     spp = _int(ds, "SamplesPerPixel", 1)
     photometric = str(ds.get("PhotometricInterpretation", "MONOCHROME2"))
 
+    rows, cols = _int(ds, "Rows", 0), _int(ds, "Columns", 0)
+    check_size(float(rows) * cols * max(nframes, 1) * max(spp, 1) * 4, "DICOM pixel data")
     try:
         arr = ds.pixel_array  # pydicom 3 converts YBR_* to RGB by default
     except Exception as exc:

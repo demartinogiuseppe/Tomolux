@@ -51,6 +51,7 @@ from ..export import DEFAULT_FPS, export_series
 from ..loader import load
 from ..model import Series
 from ..reformat import available_planes, reformat
+from ..security import safe_name
 from ..render import CT_PRESETS, render_frame, resolve_window, to_pil
 
 DISCLAIMER = "Not a medical device — not for diagnostic use"
@@ -69,6 +70,13 @@ def to_qimage(pixels: np.ndarray) -> QImage:
     else:
         img = QImage(pixels.data, w, h, pixels.strides[0], QImage.Format.Format_RGB888)
     return img.copy()
+
+
+def _message(parent: QWidget, icon: QMessageBox.Icon, text: str) -> None:
+    """Message box that never interprets text as HTML (messages can quote file contents)."""
+    box = QMessageBox(icon, "medconv", text, QMessageBox.StandardButton.Ok, parent)
+    box.setTextFormat(Qt.TextFormat.PlainText)
+    box.exec()
 
 
 class Task(QThread):
@@ -441,7 +449,7 @@ class MainWindow(QMainWindow):
             self._tasks.remove(task)
 
         task.done.connect(lambda r: (finish(), on_done(r)))
-        task.failed.connect(lambda m: (finish(), QMessageBox.warning(self, "medconv", m)))
+        task.failed.connect(lambda m: (finish(), _message(self, QMessageBox.Icon.Warning, m)))
         task.start()
         return task
 
@@ -465,7 +473,7 @@ class MainWindow(QMainWindow):
     def _on_loaded(self, result) -> None:
         series, other = result
         if not series:
-            QMessageBox.information(self, "medconv", "No supported images found.")
+            _message(self, QMessageBox.Icon.Information, "No supported images found.")
             return
         self.play_btn.setChecked(False)
         self.series, self.states, self.reformats = series, {}, {}
@@ -681,7 +689,7 @@ class MainWindow(QMainWindow):
         s = self.current
         if s is None:
             return
-        name = f"{s.label}_{self.state.frame + 1:04d}.png"
+        name = f"{safe_name(s.label)}_{self.state.frame + 1:04d}.png"
         path, _ = QFileDialog.getSaveFileName(self, "Save frame", str(Path(self._last_dir) / name),
                                               "PNG (*.png);;JPEG (*.jpg);;TIFF (*.tiff)")
         if not path:
@@ -698,7 +706,7 @@ class MainWindow(QMainWindow):
             return
         fmts = dlg.chosen_formats()
         if not fmts:
-            QMessageBox.warning(self, "medconv", "Choose at least one format.")
+            _message(self, QMessageBox.Icon.Warning, "Choose at least one format.")
             return
         out = Path(dlg.outdir.text()).expanduser()
         opts = dict(scale=dlg.scale.value(), fps=dlg.fps.value() or None, fix_aspect=dlg.aspect.isChecked())
