@@ -34,9 +34,17 @@ medconv view /path/to/exam      # or: medconv-view
 ```
 
 - Open files or folders from the toolbar, or drag & drop them onto the window.
-- **Wheel / arrow keys**: change frame · **Ctrl+wheel**: zoom · **left drag**: pan · **double click / F**: fit
+- **Playback bar** for cine loops, videos and slice stacks:
+  - ⏮ first, ⏪ previous (hold to repeat), ◀ play backwards, ▶/⏸ play-pause,
+    ⏹ stop (rewinds to the first frame), ⏩ next (hold to repeat), ⏭ last;
+  - loop on/off, speed 0.25×–4×, and frame rate (read from the file when known);
+  - **scrub slider**: the image follows while you drag forwards or backwards, a click
+    jumps to that point, and hovering shows a thumbnail of the frame with its time.
+- Keys: **Space** play/pause · **J / K / L** backwards / pause / forwards · **← →** one frame ·
+  **Shift+← →** or **PgUp/PgDn** ten frames · **Home / End** first / last
+- **Wheel**: change frame · **Ctrl+wheel**: zoom · **left drag**: pan · **double click / F**: fit
 - **Right drag**: window/level · presets and exact center/width in the side panel · **I**: invert · **R**: reset
-- **Space**: play cine loops at the file's frame rate · **Plane**: axial / coronal / sagittal for volumes
+- **Plane**: axial / coronal / sagittal for volumes
 - The status bar shows the pixel value under the cursor (HU for CT)
 - **Export…** writes the current series (with your window, plane and inversion) or all series;
   **Save frame** saves what you see

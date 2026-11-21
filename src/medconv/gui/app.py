@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QThread, QTimer, Signal
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QIcon, QImage, QKeySequence, QPainter, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QApplication,
@@ -36,8 +36,6 @@ from PySide6.QtWidgets import (
     QProgressDialog,
     QPushButton,
     QRadioButton,
-    QSlider,
-    QSpinBox,
     QStyle,
     QTableWidget,
     QTableWidgetItem,
@@ -52,6 +50,7 @@ from ..loader import load
 from ..model import Series
 from ..reformat import available_planes, reformat
 from ..security import safe_name
+from .transport import PREVIEW_SIZE, TransportBar
 from ..render import CT_PRESETS, render_frame, resolve_window, to_pil
 
 DISCLAIMER = "Not a medical device — not for diagnostic use"
@@ -289,37 +288,20 @@ class MainWindow(QMainWindow):
         self._last_dir = str(Path.home())
 
         self.view = ImageView()
-        self.view.frame_step.connect(lambda d: self.set_frame(self.state.frame + d) if self.current else None)
+        self.view.frame_step.connect(lambda d: self.transport.step(d) if self.current else None)
         self.view.window_drag.connect(self._on_window_drag)
         self.view.hover.connect(self._on_hover)
 
-        # bottom: frame slider + playback
-        self.slider = QSlider(Qt.Orientation.Horizontal)
-        self.slider.valueChanged.connect(self.set_frame)
-        self.frame_label = QLabel("–")
-        self.frame_label.setMinimumWidth(90)
-        self.play_btn = QPushButton()
-        self.play_btn.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay))
-        self.play_btn.setCheckable(True)
-        self.play_btn.toggled.connect(self.toggle_play)
-        self.fps_spin = QDoubleSpinBox()
-        self.fps_spin.setRange(0.1, 240)
-        self.fps_spin.setValue(15)
-        self.fps_spin.setSuffix(" fps")
-        self.fps_spin.valueChanged.connect(self._update_timer)
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(lambda: self.set_frame((self.state.frame + 1) % max(1, self.current.num_frames)))
+        # bottom: transport controls (slider, play/pause/stop/reverse, step, loop, speed)
+        self.transport = TransportBar()
+        self.transport.frame_requested.connect(self.set_frame)
+        self.transport.set_preview_provider(self._preview)
 
-        bottom = QHBoxLayout()
-        bottom.addWidget(self.play_btn)
-        bottom.addWidget(self.fps_spin)
-        bottom.addWidget(self.slider, 1)
-        bottom.addWidget(self.frame_label)
         central = QWidget()
         lay = QVBoxLayout(central)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.addWidget(self.view, 1)
-        lay.addLayout(bottom)
+        lay.addWidget(self.transport)
         self.setCentralWidget(central)
 
         self._build_series_dock()
@@ -360,14 +342,23 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         act("About", QStyle.StandardPixmap.SP_MessageBoxInformation, self.about)
 
+        t = self.transport
+        shift = Qt.KeyboardModifier.ShiftModifier
         for key, slot in (
-            (Qt.Key.Key_Space, lambda: self.play_btn.toggle()),
-            (Qt.Key.Key_Right, lambda: self.set_frame(self.state.frame + 1)),
-            (Qt.Key.Key_Down, lambda: self.set_frame(self.state.frame + 1)),
-            (Qt.Key.Key_Left, lambda: self.set_frame(self.state.frame - 1)),
-            (Qt.Key.Key_Up, lambda: self.set_frame(self.state.frame - 1)),
-            (Qt.Key.Key_Home, lambda: self.set_frame(0)),
-            (Qt.Key.Key_End, lambda: self.set_frame(10**9)),
+            (Qt.Key.Key_Space, t.toggle_play),
+            (Qt.Key.Key_L, lambda: t.play(1)),
+            (Qt.Key.Key_K, t.pause),
+            (Qt.Key.Key_J, lambda: t.play(-1)),
+            (Qt.Key.Key_Right, lambda: t.step(1)),
+            (Qt.Key.Key_Down, lambda: t.step(1)),
+            (Qt.Key.Key_Left, lambda: t.step(-1)),
+            (Qt.Key.Key_Up, lambda: t.step(-1)),
+            (QKeySequence(shift | Qt.Key.Key_Right), lambda: t.step(10)),
+            (QKeySequence(shift | Qt.Key.Key_Left), lambda: t.step(-10)),
+            (Qt.Key.Key_PageDown, lambda: t.step(10)),
+            (Qt.Key.Key_PageUp, lambda: t.step(-10)),
+            (Qt.Key.Key_Home, t.first),
+            (Qt.Key.Key_End, t.last),
             (Qt.Key.Key_I, lambda: self.invert_cb.toggle()),
             (Qt.Key.Key_R, lambda: self.preset_combo.setCurrentText("dicom") or self._apply_preset("dicom")),
         ):
@@ -408,8 +399,10 @@ class MainWindow(QMainWindow):
         self.invert_cb = QCheckBox("Invert")
         self.invert_cb.toggled.connect(self._on_invert)
         form.addRow(self.invert_cb)
-        hint = QLabel("Wheel: frames · Ctrl+wheel: zoom\nLeft drag: pan · Right drag: window\n"
-                      "Double click / F: fit · Space: play")
+        hint = QLabel("Wheel / ← →: frames · Shift+← → or PgUp/PgDn: ±10\n"
+                      "Space: play/pause · J / K / L: back / pause / forward\n"
+                      "Home / End: first / last · Ctrl+wheel: zoom\n"
+                      "Left drag: pan · Right drag: window · F: fit")
         hint.setStyleSheet("color: gray;")
         form.addRow(hint)
 
@@ -430,7 +423,7 @@ class MainWindow(QMainWindow):
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
 
     def _set_enabled(self, on: bool) -> None:
-        for wdg in (self.slider, self.play_btn, self.fps_spin, self.plane_combo, self.preset_combo,
+        for wdg in (self.transport, self.plane_combo, self.preset_combo,
                     self.center_spin, self.width_spin, self.invert_cb, self.export_act, self.snap_act):
             wdg.setEnabled(on)
 
@@ -475,7 +468,7 @@ class MainWindow(QMainWindow):
         if not series:
             _message(self, QMessageBox.Icon.Information, "No supported images found.")
             return
-        self.play_btn.setChecked(False)
+        self.transport.pause()
         self.series, self.states, self.reformats = series, {}, {}
         self.series_list.clear()
         for s in series:
@@ -522,7 +515,7 @@ class MainWindow(QMainWindow):
     def select_series(self, row: int) -> None:
         if row < 0 or row >= len(self.series):
             return
-        self.play_btn.setChecked(False)
+        self.transport.pause()
         self.current_idx = row
         base = self.series[row]
         if base.frames is None:
@@ -563,13 +556,11 @@ class MainWindow(QMainWindow):
         self.invert_cb.blockSignals(True)
         self.invert_cb.setChecked(s.invert if st.invert is None else st.invert)
         self.invert_cb.blockSignals(False)
-        self.fps_spin.setValue(s.fps or DEFAULT_FPS[s.kind])
-        self.slider.blockSignals(True)
-        self.slider.setRange(0, max(0, s.num_frames - 1))
-        self.slider.blockSignals(False)
         self._fill_info(s)
         self.view._auto_fit = True
-        self.set_frame(min(st.frame, s.num_frames - 1) if plane == "acquired" else s.num_frames // 2, force=True)
+        start = min(st.frame, s.num_frames - 1) if plane == "acquired" else s.num_frames // 2
+        self.transport.configure(s.num_frames, s.fps or DEFAULT_FPS[s.kind], start)
+        self.set_frame(start, force=True)
 
     def _sync_window_widgets(self) -> None:
         w = self.state.window
@@ -586,10 +577,7 @@ class MainWindow(QMainWindow):
         if index == self.state.frame and not force and not self.view.item.pixmap().isNull():
             return
         self.state.frame = index
-        self.slider.blockSignals(True)
-        self.slider.setValue(index)
-        self.slider.blockSignals(False)
-        self.frame_label.setText(f"{index + 1} / {s.num_frames}")
+        self.transport.set_index(index)
         self.render()
 
     def render(self) -> None:
@@ -598,6 +586,18 @@ class MainWindow(QMainWindow):
             return
         pix = render_frame(s, st.frame, st.window, st.invert)
         self.view.set_image(to_qimage(pix), s.pixel_aspect)
+        if (st.window, st.invert) != getattr(self, "_preview_key", None):
+            self._preview_key = (st.window, st.invert)
+            self.transport.invalidate_previews()
+
+    def _preview(self, index: int) -> QImage | None:
+        """Thumbnail of ``index`` with the current window, for the slider hover preview."""
+        s, st = self.current, self.state
+        if s is None or s.frames is None:
+            return None
+        img = to_pil(render_frame(s, index, st.window, st.invert), s.pixel_aspect)
+        img.thumbnail((PREVIEW_SIZE, PREVIEW_SIZE))
+        return to_qimage(np.asarray(img))
 
     def _fill_info(self, s: Series) -> None:
         rows = [("Kind", s.kind), ("Plane", s.plane), ("Frames", s.num_frames),
@@ -653,22 +653,8 @@ class MainWindow(QMainWindow):
 
     def _on_plane(self, plane: str) -> None:
         if plane and self.current_idx >= 0:
-            self.play_btn.setChecked(False)
+            self.transport.pause()
             self._activate_plane(plane)
-
-    def toggle_play(self, on: bool) -> None:
-        self.play_btn.setIcon(self.style().standardIcon(
-            QStyle.StandardPixmap.SP_MediaPause if on else QStyle.StandardPixmap.SP_MediaPlay))
-        if on and self.current is not None and self.current.num_frames > 1:
-            self._update_timer()
-            self.timer.start()
-        else:
-            self.timer.stop()
-            if on:
-                self.play_btn.setChecked(False)
-
-    def _update_timer(self) -> None:
-        self.timer.setInterval(max(1, round(1000.0 / self.fps_spin.value())))
 
     def _on_hover(self, r: int, c: int) -> None:
         s = self.current
@@ -745,7 +731,7 @@ class MainWindow(QMainWindow):
         )
 
     def closeEvent(self, event) -> None:  # noqa: N802
-        self.timer.stop()
+        self.transport.pause()
         for t in list(self._tasks):
             t.wait(5000)
         super().closeEvent(event)
