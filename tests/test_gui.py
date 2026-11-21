@@ -68,6 +68,9 @@ def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
     out = tmp_path / "exp"
     win.run_export([(win.current, None, None)], ["png"], out, {"scale": 1.0, "fps": None, "fix_aspect": True},
                    wait=True)
+    for t_ in list(win._tasks):
+        t_.wait()
+    app.processEvents()
     assert len(list(out.rglob("*.png"))) == 25
 
     shot = os.environ.get("MEDCONV_SCREENSHOT")
@@ -188,4 +191,30 @@ def test_single_image_disables_transport(app, mono1):
     assert not t.play_btn.isEnabled() and not t.slider.isEnabled()
     t.play(1)
     assert t.direction == 0
+    win.close()
+
+
+def test_export_dialog_depth_options(app, ct_series, tmp_path, monkeypatch):
+    from medconv.gui import app as gui_app
+
+    shown = []
+    monkeypatch.setattr(gui_app, "_message", lambda parent, icon, text: shown.append(text))
+    folder, _ = ct_series
+    win = MainWindow()
+    win.show()
+    win.open_paths([folder], wait=True)
+    dlg = gui_app.ExportDialog(win, 1, str(tmp_path))
+    dlg.formats["jpg"].setChecked(True)
+    dlg.depth.setCurrentIndex(dlg.depth.findData("full"))
+    assert not dlg.formats["jpg"].isChecked()  # JPEG cannot hold 16 bits
+    assert not dlg.formats["mp4"].isChecked() and dlg.formats["png"].isChecked()
+    out = tmp_path / "e"
+    win.run_export([(win.current, win.state.window, None)], ["png", "mkv"], out,
+                   {"scale": 1.0, "fps": None, "fix_aspect": True, "depth": "full", "video_codec": "auto"},
+                   wait=True)
+    for t_ in list(win._tasks):
+        t_.wait()
+    app.processEvents()
+    names = sorted(p.suffix for p in win.last_export)
+    assert ".mkv" in names and ".json" in names and names.count(".png") == 5
     win.close()

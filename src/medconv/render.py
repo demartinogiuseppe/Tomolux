@@ -60,11 +60,12 @@ def resolve_window(series: Series, spec: str | tuple[float, float] | None) -> tu
     raise ValueError(f"unknown window '{spec}'; use {', '.join(WINDOW_MODES + tuple(CT_PRESETS))} or C,W")
 
 
-def apply_window(values: np.ndarray, center: float, width: float) -> np.ndarray:
-    """DICOM PS3.3 C.11.2.1.2 linear VOI function, output 0..255 uint8."""
+def apply_window(values: np.ndarray, center: float, width: float, depth: int = 8) -> np.ndarray:
+    """DICOM PS3.3 C.11.2.1.2 linear VOI function -> uint8 (depth 8) or uint16 (depth 16)."""
+    top = 255.0 if depth == 8 else 65535.0
     width = max(width, 1.0)
-    out = ((values - (center - 0.5)) / (width - 1.0 if width > 1 else 1.0) + 0.5) * 255.0
-    return np.clip(out, 0, 255).astype(np.uint8)
+    out = ((values - (center - 0.5)) / (width - 1.0 if width > 1 else 1.0) + 0.5) * top
+    return np.clip(np.rint(out) if depth != 8 else out, 0, top).astype(np.uint8 if depth == 8 else np.uint16)
 
 
 def render_frame(
@@ -72,18 +73,39 @@ def render_frame(
     index: int,
     window: tuple[float, float] | None = None,
     invert: bool | None = None,
+    depth: int = 8,
 ) -> np.ndarray:
-    """One frame as uint8, (H,W) for grayscale or (H,W,3) for color."""
+    """One windowed frame: uint8 (depth 8) or uint16 (depth 16); color frames are always uint8."""
     frames = series.ensure_decoded()
     frame = frames[index]
     if series.is_color:
         return frame
     if window is None:
         window = resolve_window(series, None)
-    img = apply_window(frame, *window)
+    img = apply_window(frame, *window, depth=depth)
     if series.invert if invert is None else invert:
-        img = 255 - img
+        img = np.iinfo(img.dtype).max - img
     return img
+
+
+def full_range_encoding(series: Series) -> tuple[float, float]:
+    """(slope, intercept) so that ``value = stored * slope + intercept`` fits uint16.
+
+    Integer data whose range fits 16 bits is stored exactly (slope 1). Negative values
+    (CT Hounsfield units) are shifted by the minimum, e.g. HU -1024 -> 0. Anything else
+    (fractional rescale, PET, dose) is scaled linearly over 65535 levels.
+    """
+    frames = series.ensure_decoded()
+    lo, hi = float(frames.min()), float(frames.max())
+    integer = bool(np.all(np.equal(np.mod(frames, 1), 0)))
+    if integer and hi - lo <= 65535:
+        intercept = lo if lo < 0 or hi > 65535 else 0.0
+        return 1.0, intercept
+    return (max(hi - lo, 1e-12) / 65535.0), lo
+
+
+def encode_full_range(frame: np.ndarray, slope: float, intercept: float) -> np.ndarray:
+    return np.clip(np.rint((frame - intercept) / slope), 0, 65535).astype(np.uint16)
 
 
 def to_pil(
@@ -92,11 +114,24 @@ def to_pil(
     scale: float = 1.0,
     fix_aspect: bool = True,
 ) -> Image.Image:
-    """PIL image with optional aspect correction (non-square pixels) and scaling."""
-    img = Image.fromarray(pixels)
+    """PIL image with optional aspect correction (non-square pixels) and scaling.
+
+    uint16 and float32 frames are resampled in floating point, so 16-bit precision is kept.
+    """
     sx = scale
     sy = scale * (pixel_aspect if fix_aspect else 1.0)
-    if abs(sx - 1.0) > 1e-3 or abs(sy - 1.0) > 1e-3:
+    resize = abs(sx - 1.0) > 1e-3 or abs(sy - 1.0) > 1e-3
+    if pixels.dtype in (np.uint16, np.float32) and pixels.ndim == 2:
+        if not resize:
+            return Image.fromarray(pixels)
+        f = Image.fromarray(pixels.astype(np.float32), mode="F")
+        f = f.resize((max(1, round(f.width * sx)), max(1, round(f.height * sy))), Image.Resampling.LANCZOS)
+        arr = np.asarray(f)
+        if pixels.dtype == np.uint16:
+            arr = np.clip(np.rint(arr), 0, 65535).astype(np.uint16)
+        return Image.fromarray(arr)
+    img = Image.fromarray(pixels)
+    if resize:
         w = max(1, round(img.width * sx))
         h = max(1, round(img.height * sy))
         resample = Image.Resampling.NEAREST if scale >= 2 and pixel_aspect == 1.0 else Image.Resampling.LANCZOS

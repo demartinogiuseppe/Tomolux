@@ -46,7 +46,8 @@ medconv view /path/to/exam      # or: medconv-view
 - **Right drag**: window/level · presets and exact center/width in the side panel · **I**: invert · **R**: reset
 - **Plane**: axial / coronal / sagittal for volumes
 - The status bar shows the pixel value under the cursor (HU for CT)
-- **Export…** writes the current series (with your window, plane and inversion) or all series;
+- **Export…** writes the current series (with your window, plane and inversion) or all series,
+  at 8-bit, 16-bit, full-range lossless or float depth;
   **Save frame** saves what you see
 
 ## Usage
@@ -69,6 +70,38 @@ medconv convert scinti.dcm -o out/ --scale 4     # enlarge small NM matrices
 medconv anonymize exam/ -o anon/                     # random salt per run
 medconv anonymize exam/ -o anon/ --salt my-secret    # same UIDs mapping across runs
 ```
+
+### Bit depth (`-d`)
+
+CT and MR store 12–16 bits per pixel (e.g. the whole Hounsfield scale), screens and
+ordinary files show 8. Choose what to keep:
+
+| `--depth` | Content | Formats | Typical use |
+|---|---|---|---|
+| `8` (default) | the window you chose, 256 levels | all | viewing, slides, sharing |
+| `16` | the window you chose, 65536 levels: no banding | PNG, TIFF, MP4 (H.265 10-bit), MKV | figures, smooth gradients |
+| `full` | **original values, lossless** (e.g. every HU) | PNG, TIFF 16-bit, MKV (FFV1) | analysis, archiving, ImageJ/Fiji |
+| `float` | original values as 32-bit float | TIFF | PET/dose and other fractional data |
+
+Above 8 bits a `<series>.json` file sits next to the output. It records how to get the
+real values back (`value = pixel * slope + intercept`, units, pixel spacing, frame rate)
+and contains no patient data. Integer data such as CT/MR is stored exactly: `"lossless": true`.
+`full` and `float` never resample pixels (`--scale` and aspect correction are skipped);
+spacing is recorded in the JSON instead.
+Colour images and videos are 8-bit by nature and stay 8-bit.
+
+```bash
+medconv convert ct/ -o out/ -d full              # lossless 16-bit PNG slices + lossless MKV + JSON
+medconv convert ct/ -o out/ -d 16 -w lung        # smooth 16-bit lung window, 10-bit HEVC video
+medconv convert pet/ -o out/ -d float            # exact float TIFF
+```
+
+Video codecs (`--video-codec`):
+- `h264`: 8-bit MP4, plays everywhere;
+- `h265`: 10-bit MP4, 1024 grey levels; modern players;
+- `ffv1`: lossless 16-bit MKV; plays in VLC/ffmpeg and is meant for archiving and analysis.
+
+`auto` picks the right one for the depth.
 
 ### Windows (`-w`)
 - `dicom` (default): the window stored in the file, or `auto` if missing

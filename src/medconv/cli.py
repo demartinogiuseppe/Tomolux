@@ -9,7 +9,8 @@ import warnings
 from pathlib import Path
 
 from . import __version__
-from .export import ALL_FORMATS, export_series
+from .export import ALL_FORMATS, DEPTHS, export_series
+from .video import VIDEO_CODECS
 from .loader import collect_files, load
 from .reformat import PLANES, available_planes, reformat
 from .render import CT_PRESETS, WINDOW_MODES
@@ -86,15 +87,19 @@ def cmd_convert(args) -> int:
     for s in jobs:
         if isinstance(window, str) and window in CT_PRESETS and s.modality not in ("CT", ""):
             print(f"warning: {s.label}: preset '{window}' is meant for CT (HU), modality is {s.modality}", file=sys.stderr)
+        notes: list[str] = []
         try:
             paths = export_series(
                 s, args.output, args.format or ["auto"], window=window, invert=invert,
                 scale=args.scale, fps=args.fps, fix_aspect=not args.no_aspect,
+                depth=args.depth, video_codec=args.video_codec, notes=notes,
             )
         except Exception as exc:  # noqa: BLE001 - keep going with the other series
             failures += 1
             print(f"error: {s.label}: {printable(exc)}", file=sys.stderr)
             continue
+        for n in notes:
+            print(f"note: {printable(n)}", file=sys.stderr)
         summary = ", ".join(sorted({p.suffix[1:] for p in paths}))
         print(f"{s.label} [{s.kind}, {s.num_frames} frame(s)] -> {len(paths)} file(s) ({summary})")
         if s.burned_in_risk:
@@ -168,6 +173,12 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--no-invert", action="store_true", help="ignore MONOCHROME1 inversion")
     sp.add_argument("--scale", type=float, default=1.0, help="resize factor (e.g. 4 for small NM images)")
     sp.add_argument("--fps", type=float, help="override frame rate for video output")
+    sp.add_argument("-d", "--depth", choices=DEPTHS, default="8",
+                    help="8: windowed 8-bit (default) · 16: windowed, 65536 levels · "
+                         "full: original values, lossless 16-bit + JSON mapping · float: 32-bit float TIFF")
+    sp.add_argument("--video-codec", choices=("auto",) + VIDEO_CODECS, default="auto",
+                    help="auto (default: h264 for 8-bit, h265 10-bit for depth 16, ffv1 for full) · "
+                         "h264 · h265 (10-bit MP4) · ffv1 (lossless MKV)")
     sp.add_argument("--no-aspect", action="store_true", help="do not correct non-square pixels")
     sp.add_argument("-p", "--plane", action="append", choices=PLANES,
                     help="reformat volumes (repeatable): acquired (default), axial, coronal, sagittal")

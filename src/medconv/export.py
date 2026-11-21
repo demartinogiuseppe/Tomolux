@@ -2,30 +2,88 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import json
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+from . import __version__
 from .model import Series
-from .render import render_frame, resolve_window, to_pil
+from .render import encode_full_range, full_range_encoding, render_frame, resolve_window, to_pil
 from .security import output_path, safe_name
-from .video import Mp4Writer, iter_video_frames, transcode_to_mp4
+from .video import CODEC_EXT, VideoWriter, iter_video_frames, transcode_to_mp4
 
 IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "tiff": "TIFF"}
-VIDEO_FORMATS = {"mp4", "gif"}
+VIDEO_FORMATS = {"mp4", "mkv", "gif"}
 ALL_FORMATS = tuple(IMAGE_FORMATS) + tuple(sorted(VIDEO_FORMATS)) + ("auto",)
+DEPTHS = ("8", "16", "full", "float")
+EIGHT_BIT_ONLY = {"jpg", "gif"}
 
 DEFAULT_FPS = {"cine": 15.0, "video": 25.0, "volume": 10.0, "image": 1.0}
 
 
-def auto_formats(series: Series) -> list[str]:
+def auto_formats(series: Series, depth: str = "8") -> list[str]:
+    if depth == "float":
+        return ["tiff"]
+    video = "mkv" if depth == "full" else "mp4"
     if series.kind == "image":
         return ["png"]
     if series.kind in ("cine", "video"):
-        return ["mp4"]
-    return ["png", "mp4"]  # volume: slices + a scroll-through clip
+        return [video]
+    return ["png", video]  # volume: slices + a scroll-through clip
+
+
+@dataclass
+class ExportPlan:
+    formats: list[str]
+    depth: str
+    codec: str
+    notes: list[str] = field(default_factory=list)
+
+
+def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str = "auto") -> ExportPlan:
+    """Check format/depth/codec combinations and resolve 'auto' choices.
+
+    - depth ``8``: windowed 8-bit, every format.
+    - depth ``16``: windowed, 65536 levels (PNG/TIFF 16-bit; video as 10-bit HEVC or 16-bit FFV1).
+    - depth ``full``: original values, lossless 16-bit (PNG/TIFF/FFV1) + a JSON with the value mapping.
+    - depth ``float``: original values as 32-bit float TIFF.
+    Colour series and decoded videos are 8-bit by nature and are exported at depth 8.
+    """
+    if depth not in DEPTHS:
+        raise ValueError(f"unknown depth '{depth}', use one of {', '.join(DEPTHS)}")
+    notes: list[str] = []
+    if depth != "8" and (series.is_color or series.kind == "video"):
+        notes.append(f"{series.label}: colour/video data is 8-bit; exported at depth 8")
+        depth = "8"
+    fmts: list[str] = []
+    for f in formats:
+        for g in auto_formats(series, depth) if f == "auto" else [f]:
+            if g not in fmts:
+                fmts.append(g)
+    if depth != "8":
+        bad = [f for f in fmts if f in EIGHT_BIT_ONLY]
+        if bad:
+            raise ValueError(f"{', '.join(bad).upper()} can only hold 8 bits; use PNG/TIFF (images) "
+                             "or MP4 with h265 / MKV (video) for depth " + depth)
+    if depth == "float" and any(f != "tiff" for f in fmts):
+        raise ValueError("depth 'float' is only available as TIFF")
+
+    if codec == "auto":
+        codec = {"8": "h264", "16": "h265", "full": "ffv1"}.get(depth, "h264")
+        if "mkv" in fmts:
+            codec = "ffv1"
+    if "mkv" in fmts and codec != "ffv1":
+        raise ValueError("MKV output uses the lossless ffv1 codec; choose --video-codec ffv1 or auto")
+    if "mp4" in fmts and codec == "ffv1":
+        raise ValueError("ffv1 is stored in MKV; use format 'mkv' instead of 'mp4'")
+    if depth != "8" and codec == "h264" and any(f in ("mp4", "mkv") for f in fmts):
+        raise ValueError("H.264 is 8-bit; use --video-codec h265 (10-bit) or ffv1/mkv (lossless 16-bit)")
+    if depth == "full" and "mp4" in fmts:
+        notes.append(f"{series.label}: MP4 (HEVC 10-bit) is lossy; use MKV for lossless video")
+    return ExportPlan(fmts, depth, codec, notes)
 
 
 def export_series(
@@ -37,14 +95,16 @@ def export_series(
     scale: float = 1.0,
     fps: float | None = None,
     fix_aspect: bool = True,
+    depth: str = "8",
+    video_codec: str = "auto",
+    notes: list[str] | None = None,
 ) -> list[Path]:
-    """Export ``series`` into ``outdir``; returns written paths."""
+    """Export ``series`` into ``outdir``; returns written paths. See ``plan_export`` for depths."""
+    plan = plan_export(series, formats, depth, video_codec)
+    if notes is not None:
+        notes.extend(plan.notes)
     outdir.mkdir(parents=True, exist_ok=True)
-    fmts: list[str] = []
-    for f in formats:
-        for g in auto_formats(series) if f == "auto" else [f]:
-            if g not in fmts:
-                fmts.append(g)
+    fmts, depth = list(plan.formats), plan.depth
 
     written: list[Path] = []
     rate = fps or series.fps or DEFAULT_FPS[series.kind]
@@ -54,6 +114,7 @@ def export_series(
     if (
         series.kind == "video"
         and "mp4" in fmts
+        and plan.codec == "h264"
         and series.video_file is not None
         and scale == 1.0
         and fps is None
@@ -65,8 +126,15 @@ def export_series(
         if not fmts:
             return written
 
-    images = _iter_images(series, window, invert, scale, fix_aspect)
-    sinks = [_make_sink(fmt, outdir, label, rate) for fmt in fmts]
+    exact = depth in ("full", "float")
+    if exact and (abs(scale - 1.0) > 1e-3 or (fix_aspect and abs(series.pixel_aspect - 1.0) > 1e-3)):
+        scale, fix_aspect = 1.0, False
+        if notes is not None:
+            notes.append(f"{series.label}: depth {depth} keeps original pixels (no resize); "
+                         "spacing is in the JSON sidecar")
+
+    images, mapping = _iter_images(series, window, invert, scale, fix_aspect, depth)
+    sinks = [_make_sink(fmt, outdir, label, rate, plan.codec, depth) for fmt in fmts]
     count = 0
     for im in images:
         count += 1
@@ -74,19 +142,66 @@ def export_series(
             sink.add(im)
     for sink in sinks:
         written += sink.close(count)
+    if depth != "8" and written:
+        written.append(_write_sidecar(series, outdir, label, depth, mapping, rate, scale, fix_aspect))
     return written
 
 
-def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool) -> Iterator[Image.Image]:
-    """Rendered frames, streamed from disk for plain/encapsulated video."""
+def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool, depth: str = "8"):
+    """(frames generator, value mapping). Video is streamed from disk."""
     if series.frames is None and series.video_file is not None:
-        for frame in iter_video_frames(series.video_file):
-            yield to_pil(frame, series.pixel_aspect, scale, fix_aspect)
-        return
+        gen = (to_pil(f, series.pixel_aspect, scale, fix_aspect) for f in iter_video_frames(series.video_file))
+        return gen, {}
     series.ensure_decoded()
+    if depth == "full":
+        slope, intercept = full_range_encoding(series)
+        mapping = {"encoding": "value = pixel * slope + intercept", "slope": slope, "intercept": intercept,
+                   "lossless": slope == 1.0}
+        gen = (to_pil(encode_full_range(series.frames[i], slope, intercept), series.pixel_aspect, scale, fix_aspect)
+               for i in range(series.num_frames))
+        return gen, mapping
+    if depth == "float":
+        gen = (Image.fromarray(np.ascontiguousarray(series.frames[i], dtype=np.float32))
+               for i in range(series.num_frames))
+        return gen, {"encoding": "value = pixel (32-bit float, original units)", "slope": 1.0,
+                     "intercept": 0.0, "lossless": True}
     win = resolve_window(series, window)
-    for i in range(series.num_frames):
-        yield to_pil(render_frame(series, i, win, invert), series.pixel_aspect, scale, fix_aspect)
+    bits = 16 if depth == "16" else 8
+    mapping = {}
+    if bits == 16 and win is not None:
+        c, w = win
+        mapping = {"encoding": "windowed: pixel 0 = value <= C-W/2, 65535 = value >= C+W/2",
+                   "window_center": c, "window_width": w}
+    gen = (to_pil(render_frame(series, i, win, invert, depth=bits), series.pixel_aspect, scale, fix_aspect)
+           for i in range(series.num_frames))
+    return gen, mapping
+
+
+def _write_sidecar(series: Series, outdir: Path, label: str, depth: str, mapping: dict,
+                   rate: float, scale: float, fix_aspect: bool) -> Path:
+    """Technical description of the exported values. Contains no patient data."""
+    info = {
+        "generator": f"medconv {__version__}",
+        "series": label,
+        "modality": series.modality or None,
+        "kind": series.kind,
+        "plane": series.plane,
+        "frames": series.num_frames,
+        "depth": depth,
+        "bits_per_pixel": 32 if depth == "float" else 16,
+        "units": "HU" if series.modality == "CT" else None,
+        **mapping,
+        "display_inverted": bool(series.invert) if depth in ("full", "float") else None,
+        "spacing_mm": {"slice": series.spacing[0], "row": series.spacing[1], "column": series.spacing[2]}
+        if series.spacing else None,
+        "resampled": bool(abs(scale - 1) > 1e-3 or (fix_aspect and abs(series.pixel_aspect - 1) > 1e-3)),
+        "frame_rate": rate if series.num_frames > 1 else None,
+        "stored_window": list(series.default_window) if series.default_window else None,
+        "note": "Not for diagnostic use.",
+    }
+    dst = output_path(outdir, f"{label}.json")
+    dst.write_text(json.dumps({k: v for k, v in info.items() if v is not None}, indent=2))
+    return dst
 
 
 class _ImageSink:
@@ -121,15 +236,15 @@ class _ImageSink:
         return final
 
 
-class _Mp4Sink:
-    def __init__(self, dst: Path, fps: float):
-        self.dst, self.fps = dst, fps
-        self.writer: Mp4Writer | None = None
+class _VideoSink:
+    def __init__(self, dst: Path, fps: float, codec: str, sixteen: bool):
+        self.dst, self.fps, self.codec, self.sixteen = dst, fps, codec, sixteen
+        self.writer: VideoWriter | None = None
 
     def add(self, im: Image.Image) -> None:
         arr = np.asarray(im)
         if self.writer is None:
-            self.writer = Mp4Writer(self.dst, arr.shape[1], arr.shape[0], self.fps)
+            self.writer = VideoWriter(self.dst, arr.shape[1], arr.shape[0], self.fps, self.codec, self.sixteen)
         self.writer.add(arr)
 
     def close(self, count: int) -> list[Path]:
@@ -157,11 +272,11 @@ class _GifSink:
         return [self.dst]
 
 
-def _make_sink(fmt: str, outdir: Path, label: str, fps: float):
+def _make_sink(fmt: str, outdir: Path, label: str, fps: float, codec: str = "h264", depth: str = "8"):
     if fmt in IMAGE_FORMATS:
         return _ImageSink(outdir, label, fmt)
-    if fmt == "mp4":
-        return _Mp4Sink(output_path(outdir, f"{label}.mp4"), fps)
+    if fmt in ("mp4", "mkv"):
+        return _VideoSink(output_path(outdir, f"{label}{CODEC_EXT[codec]}"), fps, codec, depth in ("16", "full"))
     if fmt == "gif":
         return _GifSink(output_path(outdir, f"{label}.gif"), fps)
     raise ValueError(f"unknown format '{fmt}'")

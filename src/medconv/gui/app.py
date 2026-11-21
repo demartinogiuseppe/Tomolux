@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
-from ..export import DEFAULT_FPS, export_series
+from ..export import DEFAULT_FPS, export_series, plan_export
 from ..loader import load
 from ..model import Series
 from ..reformat import available_planes, reformat
@@ -218,7 +218,7 @@ class ExportDialog(QDialog):
 
         fmt_row = QHBoxLayout()
         self.formats: dict[str, QCheckBox] = {}
-        for f in ("png", "jpg", "tiff", "mp4", "gif"):
+        for f in ("png", "jpg", "tiff", "mp4", "mkv", "gif"):
             cb = QCheckBox(f.upper())
             cb.setChecked(f in ("png", "mp4"))
             self.formats[f] = cb
@@ -249,6 +249,26 @@ class ExportDialog(QDialog):
         self.aspect = QCheckBox("Correct non-square pixels")
         self.aspect.setChecked(True)
         form.addRow(self.aspect)
+
+        self.depth = QComboBox()
+        for key, text in (
+            ("8", "8-bit — windowed, for viewing and sharing"),
+            ("16", "16-bit — windowed, smooth gradients (PNG/TIFF, 10-bit MP4)"),
+            ("full", "16-bit full range — original values, lossless (PNG/TIFF/MKV)"),
+            ("float", "32-bit float TIFF — exact original values"),
+        ):
+            self.depth.addItem(text, key)
+        self.depth.setToolTip("CT/MR store 12–16 bits per pixel; 8-bit output keeps only the window you see.\n"
+                              "Above 8 bits a .json file next to the images explains how to get the "
+                              "original values (e.g. HU) back.")
+        form.addRow("Bit depth", self.depth)
+        self.codec = QComboBox()
+        for key, text in (("auto", "Automatic"), ("h264", "H.264 8-bit MP4 — plays everywhere"),
+                          ("h265", "H.265 10-bit MP4 — 1024 grey levels"),
+                          ("ffv1", "FFV1 lossless MKV — 16-bit, exact")):
+            self.codec.addItem(text, key)
+        form.addRow("Video codec", self.codec)
+        self.depth.currentIndexChanged.connect(self._depth_changed)
         note = QLabel("Exported files carry no DICOM metadata. Text burned into the pixels is NOT removed.")
         note.setWordWrap(True)
         form.addRow(note)
@@ -262,6 +282,18 @@ class ExportDialog(QDialog):
         d = QFileDialog.getExistingDirectory(self, "Output folder", self.outdir.text())
         if d:
             self.outdir.setText(d)
+
+    def _depth_changed(self) -> None:
+        """Pre-select formats that can hold the chosen depth."""
+        depth = self.depth.currentData()
+        if depth == "8" or self.auto.isChecked():
+            return
+        allowed = {"16": {"png", "tiff", "mp4", "mkv"}, "full": {"png", "tiff", "mkv"}, "float": {"tiff"}}[depth]
+        for f, cb in self.formats.items():
+            if cb.isChecked() and f not in allowed:
+                cb.setChecked(False)
+        if not any(cb.isChecked() for cb in self.formats.values()):
+            self.formats["tiff" if depth == "float" else "png"].setChecked(True)
 
     def chosen_formats(self) -> list[str]:
         if self.auto.isChecked():
@@ -695,7 +727,14 @@ class MainWindow(QMainWindow):
             _message(self, QMessageBox.Icon.Warning, "Choose at least one format.")
             return
         out = Path(dlg.outdir.text()).expanduser()
-        opts = dict(scale=dlg.scale.value(), fps=dlg.fps.value() or None, fix_aspect=dlg.aspect.isChecked())
+        opts = dict(scale=dlg.scale.value(), fps=dlg.fps.value() or None, fix_aspect=dlg.aspect.isChecked(),
+                    depth=dlg.depth.currentData(), video_codec=dlg.codec.currentData())
+        if dlg.scope_current.isChecked():
+            try:  # report impossible combinations before starting
+                plan_export(self.current, fmts, opts["depth"], opts["video_codec"])
+            except ValueError as exc:
+                _message(self, QMessageBox.Icon.Warning, str(exc))
+                return
         if dlg.scope_current.isChecked():
             jobs = [(self.current, self.state.window, self.state.invert)]
         else:
@@ -704,13 +743,20 @@ class MainWindow(QMainWindow):
 
     def run_export(self, jobs, fmts, out: Path, opts: dict, wait: bool = False) -> None:
         def work():
-            written = []
+            written, notes = [], []
             for s, win, inv in jobs:
-                written += export_series(s, out, fmts, window=win, invert=inv, **opts)
-            return written
+                try:
+                    written += export_series(s, out, fmts, window=win, invert=inv, notes=notes, **opts)
+                except ValueError as exc:  # e.g. a format that cannot hold this depth
+                    notes.append(f"{s.label}: {exc}")
+            return written, notes
 
-        def done(paths):
+        def done(result):
+            paths, notes = result
             self.statusBar().showMessage(f"Exported {len(paths)} file(s) to {out}", 8000)
+            self.last_export = paths
+            if notes:
+                _message(self, QMessageBox.Icon.Information, "\n".join(notes))
 
         task = self.run_task(work, done, "Exporting…")
         if wait:
