@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "medconv"
+version = "0.1.0"
+description = "Medical imaging viewer and converter: DICOM (and more) to PNG/JPEG/MP4/GIF"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pydicom>=3.0",
+    "pylibjpeg>=2.0",
+    "pylibjpeg-libjpeg>=2.1",
+    "pylibjpeg-openjpeg>=2.3",
+    "python-gdcm>=3.0",
+    "pyjpegls>=1.2",
+    "numpy>=1.26",
+    "pillow>=10",
+    "imageio-ffmpeg>=0.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+medconv = "medconv.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

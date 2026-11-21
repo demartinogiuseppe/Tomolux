@@ -1,0 +1,165 @@
+from __future__ import annotations
+
+import numpy as np
+import pydicom
+import pytest
+from imageio_ffmpeg import count_frames_and_secs
+from PIL import Image
+
+from medconv.anonymize import anonymize_file
+from medconv.cli import main
+from medconv.export import export_series
+from medconv.loader import load
+from medconv.render import apply_window, render_frame, resolve_window
+
+from .conftest import PATIENT_ID, PATIENT_NAME
+
+
+def test_ct_series_stacked_by_position_with_hu(ct_series):
+    folder, expected_hu = ct_series
+    series, _ = load([folder])
+    assert len(series) == 1
+    s = series[0]
+    assert s.kind == "volume" and s.num_frames == 5
+    # sorted by ImagePositionPatient, not InstanceNumber; rescale applied (HU)
+    assert [float(f[5, 5]) for f in s.frames] == list(expected_hu)
+    assert s.frames[0, 0, 0] == -1000
+    assert s.default_window == (40.0, 400.0)
+
+
+def test_ct_presets_and_custom_window(ct_series):
+    folder, _ = ct_series
+    s = load([folder])[0][0]
+    assert resolve_window(s, "lung") == (-600, 1500)
+    assert resolve_window(s, "10,20") == (10.0, 20.0)
+    bone = render_frame(s, 4, resolve_window(s, "bone"))
+    soft = render_frame(s, 4, resolve_window(s, "soft"))
+    assert soft[5, 5] == 255  # 400 HU saturates a soft-tissue window
+    assert 0 < bone[5, 5] < 255
+    with pytest.raises(ValueError):
+        resolve_window(s, "nonsense")
+
+
+def test_window_function_bounds():
+    vals = np.array([-1000.0, 40.0, 1000.0])
+    out = apply_window(vals, 40, 400)
+    assert out[0] == 0 and out[2] == 255 and 120 < out[1] < 135
+
+
+def test_us_cine_to_mp4_keeps_frame_count_and_fps(us_cine, tmp_path):
+    s = load([us_cine])[0][0]
+    assert s.kind == "cine" and s.fps == pytest.approx(20.0)
+    assert s.pixel_aspect == pytest.approx(2.0)
+    paths = export_series(s, tmp_path / "out", ["auto"])
+    assert [p.suffix for p in paths] == [".mp4"]
+    nframes, secs = count_frames_and_secs(str(paths[0]))
+    assert nframes == 12 and secs == pytest.approx(0.6, abs=0.06)
+
+
+def test_aspect_correction_in_png(us_cine, tmp_path):
+    s = load([us_cine])[0][0]
+    png = export_series(s, tmp_path / "a", ["png"])[0]
+    assert Image.open(png).size == (60, 80)  # 40 rows stretched x2
+    png = export_series(s, tmp_path / "b", ["png"], fix_aspect=False)[0]
+    assert Image.open(png).size == (60, 40)
+
+
+def test_monochrome1_is_inverted(mono1, tmp_path):
+    s = load([mono1])[0][0]
+    assert s.invert
+    img = render_frame(s, 0, resolve_window(s, "full"))
+    assert img[0, 0] == 255 and img[0, 15] == 0
+    img = render_frame(s, 0, resolve_window(s, "full"), invert=False)
+    assert img[0, 0] == 0
+
+
+def test_encapsulated_h264_video(h264_dicom, tmp_path):
+    s = load([h264_dicom])[0][0]
+    assert s.kind == "video" and s.frames is None
+    mp4 = export_series(s, tmp_path / "v", ["mp4"])[0]
+    nframes, _ = count_frames_and_secs(str(mp4))
+    assert nframes == 25
+    pngs = export_series(s, tmp_path / "p", ["png"])
+    assert len(pngs) == 25
+    assert Image.open(pngs[0]).size == (160, 120)
+    assert Image.open(pngs[0]).mode == "RGB"
+
+
+def test_gif_export(us_cine, tmp_path):
+    s = load([us_cine])[0][0]
+    gif = export_series(s, tmp_path, ["gif"], fix_aspect=False)[0]
+    im = Image.open(gif)
+    assert im.n_frames == 12 and im.info["duration"] == 50
+
+
+def test_outputs_carry_no_patient_data(ct_series, tmp_path):
+    folder, _ = ct_series
+    out = tmp_path / "out"
+    assert main(["convert", str(folder), "-o", str(out), "-f", "png", "-f", "mp4", "-f", "jpg"]) == 0
+    files = [p for p in out.rglob("*") if p.is_file()]
+    assert files
+    for p in files:
+        assert "Rossi" not in str(p) and PATIENT_ID not in str(p)
+        data = p.read_bytes()
+        for secret in (b"Rossi", PATIENT_ID.encode(), b"Ospedale"):
+            assert secret not in data, (p, secret)
+
+
+def test_anonymize_removes_identifiers_and_remaps_uids(ct_series, tmp_path):
+    folder, _ = ct_series
+    src = sorted(folder.glob("*.dcm"))[0]
+    orig = pydicom.dcmread(src)
+    dst = tmp_path / "anon" / "a1.dcm"
+    anonymize_file(src, dst, salt="s")
+    ds = pydicom.dcmread(dst)
+    assert str(ds.PatientName) != PATIENT_NAME and ds.PatientID != PATIENT_ID
+    assert "PatientBirthDate" not in ds and "InstitutionName" not in ds
+    assert ds.StudyDate == ""
+    assert ds.SeriesInstanceUID != orig.SeriesInstanceUID
+    assert ds.file_meta.MediaStorageSOPInstanceUID == ds.SOPInstanceUID
+    assert ds.SOPClassUID == orig.SOPClassUID
+    assert np.array_equal(ds.pixel_array, orig.pixel_array)
+    # same salt -> same mapping, so series stay together after anonymization
+    other = sorted(folder.glob("*.dcm"))[1]
+    anonymize_file(other, tmp_path / "anon" / "a2.dcm", salt="s")
+    assert pydicom.dcmread(tmp_path / "anon" / "a2.dcm").SeriesInstanceUID == ds.SeriesInstanceUID
+    # and the anonymized series still converts
+    assert load([tmp_path / "anon"])[0][0].num_frames == 2
+
+
+@pytest.mark.parametrize(
+    "name,color",
+    [
+        ("CT_small.dcm", False),
+        ("MR_small_RLE.dcm", False),
+        ("MR_small_jpeg_ls_lossless.dcm", False),
+        ("JPEG2000.dcm", False),
+        ("examples_palette.dcm", True),
+        ("examples_ybr_color.dcm", True),
+        ("SC_rgb_rle_16bit.dcm", True),
+        ("SC_ybr_full_422_uncompressed.dcm", True),
+        ("image_dfl.dcm", False),
+    ],
+)
+def test_pydicom_samples_decode(pydicom_samples, tmp_path, name, color):
+    s = load([pydicom_samples / name])[0][0]
+    assert s.is_color == color
+    paths = export_series(s, tmp_path, ["auto"])
+    assert paths and all(p.stat().st_size > 0 for p in paths)
+
+
+def test_ybr_converted_to_rgb(pydicom_samples):
+    # SC_rgb test images have a pure red band at the top
+    s = load([pydicom_samples / "SC_ybr_full_422_uncompressed.dcm"])[0][0]
+    r, g, b = (int(v) for v in s.frames[0, 2, 50])
+    assert r > 200 and g < 40 and b < 40
+
+
+def test_info_and_bad_input(tmp_path, capsys, us_cine):
+    (tmp_path / "notes.txt").write_text("hello")
+    assert main(["info", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "[cine]" in out and "20.00" in out and "Rossi" not in out
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert main(["info", str(empty)]) == 1

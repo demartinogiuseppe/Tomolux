@@ -1,0 +1,379 @@
+"""DICOM loading: single files, multi-frame objects, slice series and encapsulated video."""
+
+from __future__ import annotations
+
+import hashlib
+import tempfile
+import warnings
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+import pydicom
+from pydicom.dataset import Dataset
+from pydicom.encaps import generate_fragments
+from pydicom.errors import InvalidDicomError
+from pydicom.multival import MultiValue
+from pydicom.pixels import apply_color_lut, apply_modality_lut
+from pydicom.uid import MPEGTransferSyntaxes
+
+from .model import Series
+
+# Modalities that are normally acquired as time sequences.
+CINE_MODALITIES = {"US", "IVUS", "XA", "RF", "ES", "GM", "XC", "OP", "IO"}
+
+_VIDEO_EXT = {
+    "1.2.840.10008.1.2.4.100": ".mpg",  # MPEG-2 MP@ML
+    "1.2.840.10008.1.2.4.100.1": ".mpg",
+    "1.2.840.10008.1.2.4.101": ".mpg",  # MPEG-2 MP@HL
+    "1.2.840.10008.1.2.4.101.1": ".mpg",
+    "1.2.840.10008.1.2.4.107": ".hevc",
+    "1.2.840.10008.1.2.4.108": ".hevc",
+}
+
+
+def is_dicom(path: Path) -> bool:
+    """Cheap check: DICM preamble, or a dataset pydicom can parse without it."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(132)
+        if len(head) == 132 and head[128:132] == b"DICM":
+            return True
+        pydicom.dcmread(path, stop_before_pixels=True, force=False)
+        return True
+    except (InvalidDicomError, OSError, ValueError, TypeError, EOFError, AttributeError, KeyError):
+        return False
+
+
+def _int(ds: Dataset, key: str, default: int = 0) -> int:
+    """Integer attribute, tolerant of malformed values."""
+    try:
+        return int(ds.get(key, default) or default)
+    except (TypeError, ValueError):
+        return default
+
+
+def _short_hash(text: str) -> str:
+    return hashlib.sha1(text.encode()).hexdigest()[:8]
+
+
+def _label(ds: Dataset, fallback: str, suffix: str = "") -> str:
+    """A non-identifying name: modality, series number and a hash of the series UID."""
+    modality = str(ds.get("Modality", "OT") or "OT")
+    number = ds.get("SeriesNumber")
+    try:
+        num = f"S{int(number):03d}"
+    except (TypeError, ValueError):
+        num = "S000"
+    uid = str(ds.get("SeriesInstanceUID", "") or fallback)
+    return f"{modality}_{num}_{_short_hash(uid + suffix)}"
+
+
+def _first(value):
+    if isinstance(value, (MultiValue, list, tuple)):
+        return value[0] if len(value) else None
+    return value
+
+
+def _functional(ds: Dataset, seq_name: str, frame: int | None = None) -> Dataset | None:
+    """Item of a functional group macro, per-frame first then shared."""
+    if frame is not None and "PerFrameFunctionalGroupsSequence" in ds:
+        pf = ds.PerFrameFunctionalGroupsSequence
+        if frame < len(pf) and seq_name in pf[frame]:
+            return pf[frame][seq_name][0]
+    if "SharedFunctionalGroupsSequence" in ds:
+        shared = ds.SharedFunctionalGroupsSequence[0]
+        if seq_name in shared:
+            return shared[seq_name][0]
+    return None
+
+
+def _default_window(ds: Dataset) -> tuple[float, float] | None:
+    src = ds if "WindowCenter" in ds else _functional(ds, "FrameVOILUTSequence", 0)
+    if src is None or "WindowCenter" not in src or "WindowWidth" not in src:
+        return None
+    try:
+        center = float(_first(src.WindowCenter))
+        width = float(_first(src.WindowWidth))
+    except (TypeError, ValueError):
+        return None
+    return (center, width) if width > 0 else None
+
+
+def _fps(ds: Dataset) -> float | None:
+    for key in ("RecommendedDisplayFrameRate", "CineRate"):
+        val = ds.get(key)
+        if val:
+            try:
+                fps = float(val)
+                if fps > 0:
+                    return fps
+            except (TypeError, ValueError):
+                pass
+    ft = ds.get("FrameTime")
+    if ft:
+        try:
+            ft = float(ft)
+            if ft > 0:
+                return 1000.0 / ft
+        except (TypeError, ValueError):
+            pass
+    ftv = ds.get("FrameTimeVector")
+    if ftv:
+        vals = [float(v) for v in ftv[1:] if float(v) > 0]
+        if vals:
+            return 1000.0 / float(np.mean(vals))
+    # Nuclear medicine dynamic studies: phase frame duration (ms).
+    for item in ds.get("PhaseInformationSequence", []) or []:
+        dur = item.get("ActualFrameDuration")
+        if dur:
+            return 1000.0 / float(dur)
+    return None
+
+
+def _pixel_aspect(ds: Dataset) -> float:
+    spacing = ds.get("PixelSpacing") or ds.get("ImagerPixelSpacing")
+    if spacing is None:
+        measures = _functional(ds, "PixelMeasuresSequence", 0)
+        if measures is not None:
+            spacing = measures.get("PixelSpacing")
+    if spacing is not None and len(spacing) == 2:
+        try:
+            row, col = float(spacing[0]), float(spacing[1])
+            if row > 0 and col > 0:
+                return row / col
+        except (TypeError, ValueError):
+            pass
+    par = ds.get("PixelAspectRatio")
+    if par is not None and len(par) == 2:
+        try:
+            v, h = float(par[0]), float(par[1])
+            if v > 0 and h > 0:
+                return v / h
+        except (TypeError, ValueError):
+            pass
+    return 1.0
+
+
+def _burned_in_risk(ds: Dataset) -> bool:
+    flag = str(ds.get("BurnedInAnnotation", "") or "").upper()
+    if flag == "YES":
+        return True
+    if flag == "NO":
+        return False
+    return str(ds.get("Modality", "")) in CINE_MODALITIES | {"OT", "SC"}
+
+
+def _rescale_frames(arr: np.ndarray, ds: Dataset) -> np.ndarray:
+    """Apply the modality LUT / rescale, including enhanced multi-frame per-frame values."""
+    if "RescaleSlope" in ds or "RescaleIntercept" in ds or "ModalityLUTSequence" in ds:
+        return np.asarray(apply_modality_lut(arr, ds), dtype=np.float32)
+    out = arr.astype(np.float32)
+    if "SharedFunctionalGroupsSequence" in ds or "PerFrameFunctionalGroupsSequence" in ds:
+        for i in range(out.shape[0]):
+            item = _functional(ds, "PixelValueTransformationSequence", i)
+            if item is None:
+                continue
+            slope = float(item.get("RescaleSlope", 1) or 1)
+            intercept = float(item.get("RescaleIntercept", 0) or 0)
+            out[i] = out[i] * slope + intercept
+    return out
+
+
+def _to_uint8_rgb(arr: np.ndarray, bits: int) -> np.ndarray:
+    if arr.dtype == np.uint8:
+        return arr
+    maxval = float((1 << bits) - 1) if bits else float(arr.max() or 1)
+    return np.clip(arr.astype(np.float64) / maxval * 255.0 + 0.5, 0, 255).astype(np.uint8)
+
+
+def decode_dataset(ds: Dataset) -> tuple[np.ndarray, bool]:
+    """Return ``(frames, is_color)`` with frames shaped (N,H,W) or (N,H,W,3)."""
+    nframes = _int(ds, "NumberOfFrames", 1)
+    spp = _int(ds, "SamplesPerPixel", 1)
+    photometric = str(ds.get("PhotometricInterpretation", "MONOCHROME2"))
+
+    arr = ds.pixel_array  # pydicom 3 converts YBR_* to RGB by default
+    if photometric == "PALETTE COLOR":
+        arr = apply_color_lut(arr, ds)
+        spp = 3
+
+    if spp == 1:
+        if arr.ndim == 2:
+            arr = arr[np.newaxis]
+        return _rescale_frames(arr, ds), False
+
+    if arr.ndim == 3 and nframes == 1:
+        arr = arr[np.newaxis]
+    bits = _int(ds, "BitsStored", 8)
+    if photometric == "PALETTE COLOR":
+        # Palette LUT entries are 8 or 16 bit regardless of BitsStored.
+        bits = 16 if arr.dtype != np.uint8 else 8
+    return _to_uint8_rgb(arr, bits), True
+
+
+def _extract_video(ds: Dataset, path: Path) -> Path:
+    ts = str(ds.file_meta.TransferSyntaxUID)
+    ext = _VIDEO_EXT.get(ts, ".h264")
+    tmpdir = Path(tempfile.mkdtemp(prefix="medconv_"))
+    out = tmpdir / f"{_short_hash(str(path))}{ext}"
+    with open(out, "wb") as fh:
+        for frag in generate_fragments(ds.PixelData):
+            fh.write(frag)
+    return out
+
+
+def _summary(ds: Dataset) -> dict[str, object]:
+    """Technical, non-identifying metadata only."""
+    meta = getattr(ds, "file_meta", None)
+    ts = meta.get("TransferSyntaxUID") if meta is not None else None
+    return {
+        "modality": str(ds.get("Modality", "")),
+        "sop_class": getattr(ds.get("SOPClassUID"), "name", str(ds.get("SOPClassUID", ""))),
+        "transfer_syntax": getattr(ts, "name", str(ts or "")),
+        "rows": _int(ds, "Rows", 0),
+        "columns": _int(ds, "Columns", 0),
+        "frames": _int(ds, "NumberOfFrames", 1),
+        "photometric": str(ds.get("PhotometricInterpretation", "")),
+        "bits_stored": _int(ds, "BitsStored", 0),
+        "pixel_spacing": [float(v) for v in ds.get("PixelSpacing", [])] or None,
+        "manufacturer": str(ds.get("Manufacturer", "")),
+        "series_description": str(ds.get("SeriesDescription", "")),
+    }
+
+
+def load_dicom_file(path: Path) -> Series:
+    """Load one DICOM file (single- or multi-frame, or encapsulated video)."""
+    ds = pydicom.dcmread(path)
+    if "PixelData" not in ds:
+        raise ValueError(f"{path.name}: no pixel data (SOP class {ds.get('SOPClassUID', '?')})")
+    modality = str(ds.get("Modality", "OT") or "OT")
+    info = _summary(ds)
+    base = dict(
+        label=_label(ds, str(path), suffix=str(ds.get("SOPInstanceUID", ""))),
+        modality=modality,
+        fps=_fps(ds),
+        default_window=_default_window(ds),
+        invert=str(ds.get("PhotometricInterpretation", "")) == "MONOCHROME1",
+        pixel_aspect=_pixel_aspect(ds),
+        burned_in_risk=_burned_in_risk(ds),
+        source_files=[path],
+        info=info,
+    )
+
+    ts = ds.file_meta.TransferSyntaxUID if "TransferSyntaxUID" in ds.file_meta else None
+    if ts in MPEGTransferSyntaxes:
+        return Series(kind="video", frames=None, is_color=True, video_file=_extract_video(ds, path), **base)
+
+    frames, is_color = decode_dataset(ds)
+    n = frames.shape[0]
+    if n == 1:
+        kind = "image"
+    elif base["fps"] is not None or modality in CINE_MODALITIES or modality == "NM":
+        kind = "cine"
+    else:
+        kind = "volume"  # e.g. enhanced CT/MR, RT dose grids
+    return Series(kind=kind, frames=frames, is_color=is_color, **base)
+
+
+def _slice_position(ds: Dataset) -> float | None:
+    ipp, iop = ds.get("ImagePositionPatient"), ds.get("ImageOrientationPatient")
+    if ipp is None or iop is None or len(ipp) != 3 or len(iop) != 6:
+        return None
+    row, col = np.array(iop[:3], float), np.array(iop[3:], float)
+    return float(np.dot(np.cross(row, col), np.array(ipp, float)))
+
+
+def _stack_key(ds: Dataset, path: Path):
+    pos = _slice_position(ds)
+    inst = ds.get("InstanceNumber")
+    try:
+        inst = int(inst)
+    except (TypeError, ValueError):
+        inst = 0
+    return (0, pos, inst) if pos is not None else (1, inst, str(path))
+
+
+def load_series(paths: list[Path]) -> list[Series]:
+    """Group DICOM files into series and load them.
+
+    Single-frame images sharing SeriesInstanceUID and size are stacked into one
+    volume (or cine, for time-based modalities); multi-frame files stay separate.
+    """
+    groups: dict[tuple, list[tuple[Path, Dataset]]] = defaultdict(list)
+    singles: list[Path] = []
+    for p in paths:
+        try:
+            hdr = pydicom.dcmread(p, stop_before_pixels=True)
+        except Exception as exc:  # noqa: BLE001 - report and skip unreadable files
+            warnings.warn(f"skipping {p.name}: {exc}")
+            continue
+        if "Rows" not in hdr:
+            continue  # SR, KO, PR, ... without pixels
+        ts = hdr.file_meta.get("TransferSyntaxUID") if hasattr(hdr, "file_meta") else None
+        multi = _int(hdr, "NumberOfFrames", 1) > 1 or ts in MPEGTransferSyntaxes
+        uid = hdr.get("SeriesInstanceUID")
+        if multi or not uid or _int(hdr, "SamplesPerPixel", 1) != 1:
+            singles.append(p)
+        else:
+            groups[(str(uid), int(hdr.Rows), int(hdr.Columns))].append((p, hdr))
+
+    result: list[Series] = []
+    for p in singles:
+        try:
+            result.append(load_dicom_file(p))
+        except Exception as exc:  # noqa: BLE001
+            warnings.warn(f"skipping {p.name}: {exc}")
+
+    for (uid, _r, _c), members in groups.items():
+        if len(members) == 1:
+            try:
+                result.append(load_dicom_file(members[0][0]))
+            except Exception as exc:  # noqa: BLE001
+                warnings.warn(f"skipping {members[0][0].name}: {exc}")
+            continue
+        members.sort(key=lambda m: _stack_key(m[1], m[0]))
+        frames, used = [], []
+        for p, _hdr in members:
+            try:
+                ds = pydicom.dcmread(p)
+                f, _ = decode_dataset(ds)
+                frames.append(f[0])
+                used.append((p, ds))
+            except Exception as exc:  # noqa: BLE001
+                warnings.warn(f"skipping {p.name}: {exc}")
+        if not frames:
+            continue
+        first = used[0][1]
+        modality = str(first.get("Modality", "OT") or "OT")
+        fps = _fps(first)
+        kind = "cine" if modality in CINE_MODALITIES or fps else "volume"
+        info = _summary(first)
+        info["frames"] = len(frames)
+        result.append(
+            Series(
+                label=_label(first, uid),
+                modality=modality,
+                kind=kind,
+                frames=np.stack(frames).astype(np.float32),
+                fps=fps,
+                default_window=_default_window(first),
+                invert=str(first.get("PhotometricInterpretation", "")) == "MONOCHROME1",
+                pixel_aspect=_pixel_aspect(first),
+                burned_in_risk=_burned_in_risk(first),
+                source_files=[p for p, _ in used],
+                info=info,
+            )
+        )
+    result.sort(key=lambda s: (s.label, str(s.source_files[0]) if s.source_files else ""))
+    _make_labels_unique(result)
+    return result
+
+
+def _make_labels_unique(series: list[Series]) -> None:
+    seen: dict[str, int] = {}
+    for s in series:
+        n = seen.get(s.label, 0) + 1
+        seen[s.label] = n
+        if n > 1:
+            s.label = f"{s.label}_{n}"
