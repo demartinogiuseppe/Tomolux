@@ -106,6 +106,15 @@ def cmd_convert(args) -> int:
     return 1 if failures else 0
 
 
+def cmd_view(args) -> int:
+    try:
+        from .gui.app import main as gui_main
+    except ImportError as exc:
+        print(f"the player needs PySide6: pip install 'medconv[gui]' ({exc})", file=sys.stderr)
+        return 1
+    return gui_main(["medconv"] + [str(p) for p in args.inputs])
+
+
 def cmd_anonymize(args) -> int:
     from .anonymize import anonymize_file
     from .dicom import is_dicom
@@ -158,6 +167,10 @@ def build_parser() -> argparse.ArgumentParser:
                     help="reformat volumes (repeatable): acquired (default), axial, coronal, sagittal")
     sp.add_argument("-v", "--verbose", action="store_true")
     sp.set_defaults(func=cmd_convert)
+
+    sp = sub.add_parser("view", help="open the desktop player (needs: pip install medconv[gui])")
+    sp.add_argument("inputs", nargs="*", type=Path, help="files or folders to open")
+    sp.set_defaults(func=cmd_view)
 
     sp = sub.add_parser("anonymize", help="write de-identified DICOM copies")
     add_inputs(sp)
