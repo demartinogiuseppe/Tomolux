@@ -1,0 +1,91 @@
+# Legal and privacy notes
+
+*Practical notes written while building the tool. They are not legal advice. Have a
+lawyer or your data protection officer check them before any use beyond personal
+or professional use on your own computer.*
+
+## 1. Intended purpose: not a medical device
+
+medconv is a **viewer and format converter**. Its stated intended purpose is viewing,
+teaching, archiving copies and sharing images. It is **not** for diagnosis, monitoring,
+treatment decisions or any other medical purpose.
+
+- Under the EU MDR (Regulation 2017/745), software is a medical device when its
+  *manufacturer* intends it for a medical purpose (Art. 2(1)). Classification of software
+  follows Rule 11 and the MDCG 2019-11 guidance (rev.1, June 2025). Software that only
+  stores, displays, converts or transmits data without altering it for a medical purpose
+  is generally not a medical device. Display software that is *intended* to support
+  diagnosis can be one.
+- MDR obligations apply when a device is **placed on the market or put into service**.
+  Writing and using a tool for yourself is neither. That changes if you sell it, give it
+  to others or deploy it in a clinic. In particular, offering it to clinicians "to read
+  exams" would give it a medical intended purpose.
+- What the code does to stay on the safe side:
+  - the window title, status bar and About box say "Not a medical device — not for diagnostic use";
+  - the README states the same intended purpose;
+  - no measurement, annotation, CAD or AI features (these push software towards
+    Class IIa or higher).
+- Exported images are not diagnostic-quality copies. They can be windowed (16-bit reduced
+  to 8-bit), resampled (pixel aspect, scale) and lossy-compressed (JPEG, H.264, GIF palette).
+  Always keep the original DICOM.
+
+## 2. Personal data (GDPR)
+
+Medical images are **health data**, a special category under GDPR Art. 9.
+
+| Situation | GDPR applies? | Notes |
+|---|---|---|
+| Your own exams, or family's, on your own PC for personal reasons | No: household exemption, Art. 2(2)(c) | Still handle carefully |
+| Patients' exams handled as a professional (clinician, researcher, student) | **Yes** | Need a lawful basis (Art. 6 + Art. 9(2)), security (Art. 32), your organisation's rules |
+| Sharing exported images (publication, teaching, chat apps) | **Yes**, unless truly anonymous | See below |
+
+### Anonymous vs pseudonymous
+- `medconv anonymize` removes or blanks names, IDs, dates, institution data and private
+  tags, and remaps UIDs with a salted hash. That is **pseudonymisation**: whoever holds the
+  salt and the originals can re-link the data. Under GDPR (Recital 26) pseudonymised data
+  is still personal data.
+- Converting to PNG/MP4 strips all DICOM metadata. The **pixels can still identify** a person:
+  - burned-in text: name, date of birth and hospital are often printed on ultrasound,
+    screenshots, scanned films and endoscopy overlays;
+  - faces: a head CT/MR can be 3D-reconstructed into a recognisable face;
+  - rare anatomy, implants or the context of the case.
+- medconv flags likely burned-in text (BurnedInAnnotation attribute, US/SC/OT/endoscopy
+  modalities, plain videos), but **does not remove it**. Check exported frames by eye
+  before sharing, and crop or mask them if needed.
+- Free-text DICOM fields kept by `anonymize` (series/study/protocol description) are
+  occasionally misused for names. Inspect them before sharing anonymised DICOM.
+
+## 3. What the software does with data
+
+- **Runs fully offline.** There is no network code, telemetry or update check. Verified by
+  source search; the only external process is the local ffmpeg binary.
+- **No PHI in outputs or the UI.**
+  - output file names are `<modality>_S<series>_<hash>`;
+  - PNG/JPEG/TIFF/GIF/MP4 are written without DICOM metadata, and MP4 with
+    `-map_metadata -1`;
+  - audio tracks of input videos are dropped;
+  - the player and `medconv info` show technical metadata only (no patient, physician,
+    institution or date fields).
+- **No persistent state.** The player stores no recent-file list or settings, so no
+  folder names (which often contain patient names) are written to disk.
+- **Temporary files.** Video bitstreams extracted from DICOM go into a private
+  (mode 0700) temp folder, which is deleted when the program exits. After a hard crash,
+  the OS temp-folder cleanup removes them.
+- Tests use only synthetic data and the public sample files shipped with pydicom and nibabel.
+
+## 4. Licences
+
+See `THIRD_PARTY_NOTICES.md`. In short:
+- medconv is MIT;
+- the bundled ffmpeg binary is GPL-3.0 and Qt/PySide6 is LGPL-3.0;
+- the 12-bit JPEG decoder is GPL-3.0 and is optional.
+
+None of this restricts personal use. It matters only when you redistribute a packaged build.
+
+## 5. Other EU rules checked
+
+- **European Health Data Space (Reg. 2025/327)**: its obligations target EHR systems placed
+  on the market and health-data access services. A personal tool is out of scope; a product
+  sold to hospitals would need a fresh assessment, as medical imaging is in the second
+  priority group of data categories.
+- **AI Act**: medconv contains no AI system.

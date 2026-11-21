@@ -163,3 +163,20 @@ def test_info_and_bad_input(tmp_path, capsys, us_cine):
     empty = tmp_path / "empty"
     empty.mkdir()
     assert main(["info", str(empty)]) == 1
+
+
+def test_cli_anonymize_random_salt_and_temp_cleanup(ct_series, h264_dicom, tmp_path):
+    folder, _ = ct_series
+    assert main(["anonymize", str(folder), "-o", str(tmp_path / "a1")]) == 0
+    assert main(["anonymize", str(folder), "-o", str(tmp_path / "a2")]) == 0
+    u1 = pydicom.dcmread(next((tmp_path / "a1").glob("*.dcm"))).SeriesInstanceUID
+    u2 = pydicom.dcmread(next((tmp_path / "a2").glob("*.dcm"))).SeriesInstanceUID
+    assert u1 != u2  # different random salt per run
+    # extracted video bitstreams live in a private temp dir removed by cleanup()
+    from medconv import tempfiles
+
+    s = load([h264_dicom])[0][0]
+    tmpdir = s.video_file.parent
+    assert tmpdir.exists() and (tmpdir.stat().st_mode & 0o077) == 0
+    tempfiles.cleanup()
+    assert not tmpdir.exists()

@@ -123,11 +123,14 @@ def cmd_anonymize(args) -> int:
     if not files:
         print("no DICOM files found", file=sys.stderr)
         return 1
+    import secrets
+
+    salt = args.salt or secrets.token_hex(16)  # random by default: no shared/public salt
     warn = 0
     for n, src in enumerate(files, 1):
         dst = args.output / f"IM{n:05d}.dcm"
         try:
-            if anonymize_file(src, dst, salt=args.salt):
+            if anonymize_file(src, dst, salt=salt):
                 warn += 1
         except Exception as exc:  # noqa: BLE001
             print(f"error: {src}: {exc}", file=sys.stderr)
@@ -175,7 +178,8 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("anonymize", help="write de-identified DICOM copies")
     add_inputs(sp)
     sp.add_argument("-o", "--output", type=Path, required=True, help="output folder")
-    sp.add_argument("--salt", default="medconv", help="secret used to remap UIDs consistently")
+    sp.add_argument("--salt", help="secret used to remap UIDs; reuse it to keep UIDs consistent across runs "
+                                   "(default: random per run)")
     sp.set_defaults(func=cmd_anonymize)
     return p
 

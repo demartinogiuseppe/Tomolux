@@ -222,7 +222,15 @@ def decode_dataset(ds: Dataset) -> tuple[np.ndarray, bool]:
     spp = _int(ds, "SamplesPerPixel", 1)
     photometric = str(ds.get("PhotometricInterpretation", "MONOCHROME2"))
 
-    arr = ds.pixel_array  # pydicom 3 converts YBR_* to RGB by default
+    try:
+        arr = ds.pixel_array  # pydicom 3 converts YBR_* to RGB by default
+    except Exception as exc:
+        ts = getattr(ds.file_meta, "TransferSyntaxUID", None) if hasattr(ds, "file_meta") else None
+        if ts is not None and str(ts) == "1.2.840.10008.1.2.4.51" and _int(ds, "BitsStored", 8) > 8:
+            raise RuntimeError(
+                "12-bit JPEG Extended needs the optional GPL decoder: pip install 'medconv[jpeg12]'"
+            ) from exc
+        raise
     if photometric == "PALETTE COLOR":
         arr = apply_color_lut(arr, ds)
         spp = 3

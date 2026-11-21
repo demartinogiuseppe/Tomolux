@@ -1,5 +1,8 @@
 """Basic DICOM de-identification (a pragmatic subset of the PS3.15 Basic Profile).
 
+Legally this is pseudonymisation, not anonymisation: UIDs are remapped with a salted
+hash, so whoever holds the salt and the originals can re-link records (GDPR Recital 26).
+
 It removes or blanks patient/staff/institution identifiers, dates and private tags,
 and remaps UIDs consistently. It does NOT touch pixel data: text burned into the
 image (common in ultrasound and screenshots) survives and must be checked by eye.
