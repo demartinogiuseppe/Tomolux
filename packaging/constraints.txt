@@ -1,0 +1,17 @@
+# Exact versions the standalone apps are built from (pip install ... -c packaging/constraints.txt).
+# Licence texts and sources attached to a release are taken from these same versions.
+# Update with: python -c "...shipped_distributions()..." (see packaging/collect_licenses.py)
+imagecodecs==2026.11.11
+imageio-ffmpeg==0.8.1
+nibabel==5.5.0
+numpy==2.5.5
+packaging==26.3
+pillow==13.0.0
+pydicom==3.0.2
+pyjpegls==1.5.1
+pylibjpeg==2.1.0
+pylibjpeg-openjpeg==2.6.0
+PySide6_Essentials==6.11.3
+python-gdcm==3.2.6
+shiboken6==6.11.3
+simpleitk==2.5.8

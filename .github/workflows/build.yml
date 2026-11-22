@@ -18,8 +18,37 @@ permissions:
   contents: read
 
 jobs:
+  # ffmpeg built from source, with its complete corresponding source (cached)
+  ffmpeg:
+    uses: ./.github/workflows/ffmpeg.yml
+
+  # licence texts the wheels do not carry, and the Qt/PySide6 sources (LGPL-3.0)
+  third-party:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install the app's packages
+        run: python -m pip install -e ".[gui]" -c packaging/constraints.txt
+      - name: Fetch licence texts and sources
+        run: python packaging/fetch_third_party.py third_party
+      - uses: actions/upload-artifact@v7
+        with:
+          name: third-party-licenses
+          path: third_party/licenses
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        with:
+          name: qt-sources
+          path: third_party/sources/qt-sources
+          retention-days: 30
+
   build:
     name: ${{ matrix.name }}
+    needs: [ffmpeg, third-party]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -34,12 +63,25 @@ jobs:
             os: ubuntu-22.04  # older glibc: runs on more distributions
     env:
       PYTHONUTF8: "1"
+      MEDCONV_RELEASE_BUILD: "1"  # every licence text and the source-built ffmpeg must be present
+      MEDCONV_FFMPEG_DIR: ffbin
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/download-artifact@v8
+        with:
+          name: ffmpeg-${{ matrix.name }}
+          path: ffbin
+      - uses: actions/download-artifact@v8
+        with:
+          name: third-party-licenses
+          path: packaging/third_party/licenses
+      - name: ffmpeg is executable
+        if: runner.os != 'Windows'
+        run: chmod +x ffbin/ffmpeg
       - name: Qt and X11 libraries to bundle (Linux)
         if: runner.os == 'Linux'
         run: >
@@ -48,7 +90,7 @@ jobs:
           libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xkb1 libxcb-util1
           libxcb-shape0 libxcb-randr0 libxcb-xfixes0
       - name: Install
-        run: python -m pip install -e ".[gui]" "pyinstaller>=6.10"
+        run: python -m pip install -e ".[gui]" "pyinstaller>=6.10" -c packaging/constraints.txt
       - name: Build
         run: pyinstaller --noconfirm --clean packaging/medconv.spec
       - name: Self-test the built app
@@ -60,6 +102,10 @@ jobs:
           if [ "$RUNNER_OS" = "macOS" ]; then BIN=dist/medconv.app/Contents/MacOS; else BIN=dist/medconv; fi
           "$BIN/medconv" --version
           "$BIN/medconv" selftest
+          # the app must use the ffmpeg built from source, not imageio-ffmpeg's download
+          find dist -type f -path "*/ffmpeg/ffmpeg*" | grep -q . || { echo "::error::source-built ffmpeg missing"; exit 1; }
+          if find dist -path "*imageio_ffmpeg/binaries/*" | grep -q .; then echo "::error::imageio-ffmpeg binary bundled"; exit 1; fi
+          if find dist -iname "_libjpeg*" | grep -q .; then echo "::error::GPL libjpeg bundled"; exit 1; fi
           if [ "$RUNNER_OS" = "Windows" ]; then
             # the player is a windowed program: check its exit code
             powershell -Command "\$p = Start-Process -FilePath '$BIN/medconv-view.exe' -ArgumentList '--self-test' -Wait -PassThru; exit \$p.ExitCode"
@@ -88,7 +134,7 @@ jobs:
   # Always collects the apps of the three builds (so every run checks that step);
   # notes and publishing happen only for a version tag.
   release:
-    needs: build
+    needs: [build, ffmpeg, third-party]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -98,15 +144,26 @@ jobs:
           path: src
       - uses: actions/download-artifact@v8
         with:
+          pattern: medconv-*
           path: out
           merge-multiple: true
-      - name: Check the collected apps
+      # complete corresponding source of the GPL/LGPL programs and libraries in the apps
+      - uses: actions/download-artifact@v8
+        with:
+          name: ffmpeg-sources
+          path: out
+      - uses: actions/download-artifact@v8
+        with:
+          name: qt-sources
+          path: out
+      - name: Check the collected apps and sources
         shell: bash
         run: |
           ls -la out
-          for n in windows-x64.zip macos-arm64.zip linux-x64.tar.gz; do
-            test -s "out/medconv-$n" || { echo "::error::missing medconv-$n"; exit 1; }
+          for n in medconv-windows-x64.zip medconv-macos-arm64.zip medconv-linux-x64.tar.gz ffmpeg-sources.tar.gz; do
+            test -s "out/$n" || { echo "::error::missing $n"; exit 1; }
           done
+          ls out/qtbase-everywhere-src-*.tar.xz out/pyside-setup-everywhere-src-*.tar.xz
       - name: Release notes from CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         env:

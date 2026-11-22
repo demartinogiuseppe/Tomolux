@@ -92,11 +92,22 @@ Medical images are **health data**, a special category under GDPR Art. 9.
 ## 4. Licences
 
 See `THIRD_PARTY_NOTICES.md`. In short:
-- medconv is MIT;
-- the bundled ffmpeg binary is GPL-3.0 and Qt/PySide6 is LGPL-3.0;
-- the 12-bit JPEG decoder is GPL-3.0 and is optional.
+- medconv is MIT; the other libraries inside the app are under permissive licences,
+  except Qt/PySide6 (LGPL-3.0, kept as replaceable shared libraries);
+- the bundled ffmpeg is a separate program built from source with x264/x265
+  (GPL-2.0-or-later);
+- every release with apps also carries the complete corresponding source of these
+  (L)GPL components, and each app contains all licence texts and attributions.
 
 None of this restricts personal use. It matters only when you redistribute a packaged build.
+
+**Patents.** H.264 and HEVC are covered by patent pools; medconv includes no patent
+licence. This is the usual situation of free, non-commercial video software; commercial
+redistributors should check whether they need licences.
+
+**Trademarks.** DICOM® is the registered trademark of NEMA for its standards publications
+relating to digital communications of medical information. medconv is not affiliated with
+or endorsed by NEMA.
 
 ## 5. Other EU rules checked
 

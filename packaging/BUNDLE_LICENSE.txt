@@ -1,31 +1,37 @@
-medconv standalone application: licence of this bundle
-=======================================================
+medconv standalone application: licences
+=========================================
 
 medconv's own source code is released under the MIT licence (LICENSE).
 
-This standalone application also contains third-party programs and libraries so that
-it runs without installing anything. The complete list, with versions and licences,
-is in THIRD_PARTY_NOTICES.md, and each component's licence text is in the
-"licenses" folder.
+This application also contains third-party programs and libraries so that it runs
+without installing anything. THIRD_PARTY_NOTICES.md lists them; the "licenses" folder
+holds the licence text of each one, the attributions of the third-party code inside
+them, and VERSIONS.txt with the exact versions.
 
-Because the bundle includes GPL-3.0 components (the libjpeg 9 decoder used for 12-bit
-JPEG Extended DICOM, and the ffmpeg executable built with x264/x265), this bundle as a
-whole is distributed under the GNU General Public License, version 3 (GPL-3.0.txt).
-The Qt libraries are used under the GNU Lesser General Public License v3
-(LGPL-3.0.txt). They are kept as separate shared libraries in this folder and can be
-replaced with compatible builds.
+- Qt and Qt for Python (PySide6, Shiboken6) are used under the GNU Lesser General
+  Public License version 3 (licenses/LGPL-3.0.txt). They are separate shared
+  libraries in this folder and can be replaced with compatible builds.
+- The "ffmpeg" program in this folder is a separate program, built from FFmpeg, x264
+  and x265, licensed under the GNU General Public License version 2 or later
+  (licenses/GPL-2.0.txt, licenses/ffmpeg/). medconv runs it to read and write videos.
+- All other components are under permissive licences (MIT, BSD, Apache-2.0, zlib,
+  PSF, IJG, OpenSSL/SSLeay, ...): see the licenses folder.
 
-Corresponding source code:
-- medconv: the repository this application was built from (see README.md);
-- Python packages: the source distributions on https://pypi.org for the versions
-  listed in licenses/VERSIONS.txt;
-- ffmpeg: https://ffmpeg.org/download.html, for the version shown in
-  licenses/ffmpeg-version.txt. The build configuration is printed in the same file;
-- Qt: https://download.qt.io/official_releases/qt/ for the version in
-  licenses/VERSIONS.txt.
+Corresponding source code
+-------------------------
+The release page this application was downloaded from also offers, at no charge, the
+complete corresponding source of the (L)GPL components, for the exact versions used:
+- ffmpeg-sources.tar.gz (FFmpeg, x264, x265, with the build script and options);
+- the Qt module sources (qt*-everywhere-src-*.tar.xz) and the Qt for Python sources
+  (pyside-setup-everywhere-src-*.tar.xz);
+- medconv's own source code (the release's source archive).
+On Linux, the system libraries included (licenses/system/SYSTEM-LIBRARIES.txt) come
+from Ubuntu; their sources are in the Ubuntu archive for the versions listed.
 
-On request, the person who gave you this application must provide the corresponding
-source code for at least three years, as required by GPL-3.0 section 6.
+Patents and trademarks
+----------------------
+H.264 and HEVC are covered by patents; this free, non-commercial software includes no
+patent licence (see THIRD_PARTY_NOTICES.md). DICOM is a registered trademark of NEMA.
 
 NOT A MEDICAL DEVICE. Not for diagnostic use. Provided "as is", without warranty of
 any kind (see the licences).

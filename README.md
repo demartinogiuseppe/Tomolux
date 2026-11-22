@@ -39,9 +39,10 @@ GitHub Actions for **Windows (x64)**, **macOS (Apple Silicon)** and **Linux (x64
 - Download size: about 115 MB (macOS), 135 MB (Windows) and 240 MB (Linux).
 - `medconv selftest` (or `medconv-view --self-test`) checks every component of the
   installation.
-- **Licence of the bundle**: the app contains GPL-3.0 components (the 12-bit JPEG decoder
-  and ffmpeg), so the bundle is distributed under GPL-3.0, while medconv's own source code
-  stays MIT. Every licence text is included; see `BUNDLE_LICENSE.txt` inside the app.
+- **Licences**: medconv is MIT; the app also contains Qt (LGPL-3.0) and permissively
+  licensed libraries, and runs a bundled ffmpeg program built from source (GPL-2.0-or-later).
+  Every licence text is inside the app (`BUNDLE_LICENSE.txt`, `licenses/`), and each release
+  offers the complete corresponding source of the (L)GPL components next to the apps.
 
 ## Install from source
 
@@ -382,3 +383,8 @@ image data: never commit them.
 
 User manual: [English](docs/manual/en.md) · [Italiano](docs/manual/it.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 Manual acceptance test before a release: [docs/RELEASE_CHECKLIST.it.md](docs/RELEASE_CHECKLIST.it.md) (Italian).
+
+---
+DICOM® is the registered trademark of the National Electrical Manufacturers Association (NEMA)
+for its standards publications relating to digital communications of medical information.
+medconv is not affiliated with or endorsed by NEMA.
