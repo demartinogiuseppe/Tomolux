@@ -32,7 +32,7 @@ jobs:
         run: python tools/fuzz.py --minutes "$MINUTES" --batch 80 --crashes fuzz-crashes
       - name: Keep crashing inputs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fuzz-crashes
           path: fuzz-crashes/
