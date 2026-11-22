@@ -1,9 +1,16 @@
 name: build apps
 
 # Standalone apps (everything bundled, no Python needed) for Windows, macOS and Linux.
-# Run it by hand from the Actions tab, or push a tag like v0.2.0 to also publish a release.
+# Run it by hand from the Actions tab: leave "release" empty to only build, or enter a
+# version tag such as v0.2.0 to also create that tag and publish a GitHub release.
+# Pushing a v* tag does the same.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Version tag to publish (e.g. v0.2.0). Empty = build only."
+        required: false
+        default: ""
   push:
     tags: ["v*"]
 
@@ -76,7 +83,7 @@ jobs:
           retention-days: 30
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -89,4 +96,17 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" out/* --repo "${{ github.repository }}" --title "medconv ${{ github.ref_name }}" --generate-notes
+          TAG: ${{ inputs.release || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$TAG' is not a version tag like v0.2.0"; exit 1
+          fi
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            # release already exists (e.g. created from the web page): attach the apps
+            gh release upload "$TAG" out/* --repo "$REPO" --clobber
+          else
+            # creates the tag on the built commit if it does not exist yet
+            gh release create "$TAG" out/* --repo "$REPO" --target "$GITHUB_SHA" \
+              --title "medconv $TAG" --generate-notes
+          fi

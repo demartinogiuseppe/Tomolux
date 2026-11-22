@@ -20,7 +20,9 @@ Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP
 Standalone apps that include everything (Python, Qt, ffmpeg, all decoders) are built by
 GitHub Actions for **Windows (x64)**, **macOS (Apple Silicon)** and **Linux (x64)**:
 - *Actions → build apps → latest run → Artifacts*;
-- for tagged versions, *Releases*.
+- for published versions, *Releases*. To publish one: *Actions → build apps → Run workflow*
+  and enter a version such as `v0.2.0`. The apps are built, self-tested, tagged and
+  released together.
 
 | System | Unpack, then start | Command line tool |
 |---|---|---|
