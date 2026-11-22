@@ -37,6 +37,7 @@ T: dict[str, tuple[str, str, str, str]] = {
     "Bits stored": ("Bit memorizzati", "Bits stockés", "Gespeicherte Bits", "Bits almacenados"),
     "Pixel spacing": ("Spaziatura pixel", "Espacement des pixels", "Pixelabstand", "Espaciado de píxel"),
     "Manufacturer": ("Produttore", "Fabricant", "Hersteller", "Fabricante"),
+    "Study description": ("Descrizione studio", "Description de l'étude", "Studienbeschreibung", "Descripción del estudio"),
     "Series description": ("Descrizione serie", "Description de la série", "Serienbeschreibung", "Descripción de la serie"),
     "Format": ("Formato", "Format", "Format", "Formato"),
     "Dims": ("Dimensioni", "Dimensions", "Dimensionen", "Dimensiones"),
@@ -425,6 +426,15 @@ T: dict[str, tuple[str, str, str, str]] = {
         "remarque : {n} fichier(s) peuvent encore contenir du texte incrusté (pas de régions échographiques utilisables) ; vérifiez-les avant de partager",
         "Hinweis: {n} Datei(en) können noch eingebrannten Text enthalten (keine verwendbaren Ultraschallregionen); vor dem Teilen prüfen",
         "nota: {n} archivo(s) pueden contener aún texto incrustado (sin regiones ecográficas utilizables); revíselos antes de compartir"),
+    # ------------------------------------------------------------------ loading / series tree
+    "Looking for files": ("Ricerca dei file", "Recherche des fichiers", "Dateien werden gesucht", "Buscando archivos"),
+    "Identifying files": ("Riconoscimento dei file", "Identification des fichiers", "Dateien werden erkannt", "Identificando archivos"),
+    "Reading headers": ("Lettura delle intestazioni", "Lecture des en-têtes", "Header werden gelesen", "Leyendo cabeceras"),
+    "Loading images": ("Caricamento delle immagini", "Chargement des images", "Bilder werden geladen", "Cargando imágenes"),
+    "Preparing previews": ("Preparazione delle anteprime", "Préparation des aperçus", "Vorschauen werden erstellt", "Preparando vistas previas"),
+    "Study {n}": ("Studio {n}", "Étude {n}", "Studie {n}", "Estudio {n}"),
+    "Other files": ("Altri file", "Autres fichiers", "Andere Dateien", "Otros archivos"),
+    "({n} series)": ("({n} serie)", "({n} séries)", "({n} Serien)", "({n} series)"),
     # ------------------------------------------------------------------ export messages
     "{label}: colour/video data is 8-bit; exported at depth 8": (
         "{label}: i dati a colori/video sono a 8 bit; esportati a profondità 8",

@@ -37,11 +37,11 @@ def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
     win = MainWindow()
     win.show()
     win.open_paths([folder, us_cine, h264_dicom], wait=True)
-    assert win.series_list.count() == 3
+    assert win.series_count() == 3
 
     # CT volume: planes, presets, scrolling
     ct = next(i for i, s in enumerate(win.series) if s.modality == "CT")
-    win.series_list.setCurrentRow(ct)
+    win.select_index(ct)
     assert [win.plane_combo.itemText(i) for i in range(win.plane_combo.count())] == \
         ["acquired", "axial", "coronal", "sagittal"]
     win.set_frame(3)
@@ -60,7 +60,7 @@ def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
 
     # ultrasound cine: transport bar uses the file's frame rate
     us = next(i for i, s in enumerate(win.series) if s.modality == "US")
-    win.series_list.setCurrentRow(us)
+    win.select_index(us)
     t = win.transport
     assert t.fps.value() == pytest.approx(20)
     t.play(1)
@@ -70,24 +70,20 @@ def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
 
     # encapsulated H.264: decoded in the background when selected
     vid = next(i for i, s in enumerate(win.series) if s.kind == "video")
-    win.series_list.setCurrentRow(vid)
-    for t in list(win._tasks):
-        t.wait()
-    app.processEvents()
+    win.select_index(vid)
+    win.wait_for_tasks()
     assert win.current.num_frames == 25 and not win.view.item.pixmap().isNull()
 
     # export current series with current display settings
     out = tmp_path / "exp"
     win.run_export([(win.current, None, None)], ["png"], out, {"scale": 1.0, "fps": None, "fix_aspect": True},
                    wait=True)
-    for t_ in list(win._tasks):
-        t_.wait()
-    app.processEvents()
+    win.wait_for_tasks()
     assert len(list(out.rglob("*.png"))) == 25
 
     shot = os.environ.get("MEDCONV_SCREENSHOT")
     if shot:
-        win.series_list.setCurrentRow(ct)
+        win.select_index(ct)
         win.plane_combo.setCurrentText("acquired")
         app.processEvents()
         win.grab().save(shot)
@@ -224,9 +220,7 @@ def test_export_dialog_depth_options(app, ct_series, tmp_path, monkeypatch):
     win.run_export([(win.current, win.state.window, None)], ["png", "mkv"], out,
                    {"scale": 1.0, "fps": None, "fix_aspect": True, "depth": "full", "video_codec": "auto"},
                    wait=True)
-    for t_ in list(win._tasks):
-        t_.wait()
-    app.processEvents()
+    win.wait_for_tasks()
     names = sorted(p.suffix for p in win.last_export)
     assert ".mkv" in names and ".json" in names and names.count(".png") == 5
     win.close()
@@ -276,9 +270,7 @@ def test_export_follows_anonymize_setting(app, us_with_text, tmp_path):
     assert dlg.anonymize.isChecked()
     opts = {"scale": 1.0, "fps": None, "fix_aspect": True, "anonymize": dlg.anonymize.isChecked()}
     win.run_export([(win.current, None, None)], ["png"], tmp_path / "x", opts, wait=True)
-    for t_ in list(win._tasks):
-        t_.wait()
-    app.processEvents()
+    win.wait_for_tasks()
     png = sorted((tmp_path / "x").rglob("*.png"))[0]
     assert np.asarray(Image.open(png).convert("RGB"))[2, 40].max() == 0
     win.close()
@@ -297,7 +289,7 @@ def test_language_switch_rebuilds_window_and_keeps_series(app, ct_series):
     assert new is not win and new.series is win.series
     tb = new.findChild(QToolBar)
     assert [a.text() for a in tb.actions() if a.text()][:2] == ["Apri file", "Apri cartella"]
-    assert new.series_list.count() == 1 and new.current is not None
+    assert new.series_count() == 1 and new.current is not None
     assert new.state.frame == 2  # view state survives the switch
     assert "Non è un dispositivo medico" in new.windowTitle()
     assert new.plane_combo.itemText(2) == "coronale" and new.plane_combo.itemData(2) == "coronal"
@@ -307,3 +299,29 @@ def test_language_switch_rebuilds_window_and_keeps_series(app, ct_series):
     back = new.apply_settings(Settings(language="en"))
     assert "Not a medical device" in back.windowTitle()
     back.close()
+
+
+def test_series_tree_groups_studies(app, tmp_path, us_cine, monkeypatch):
+    from .test_large import _ct_stack
+
+    monkeypatch.setenv("MEDCONV_LAZY_MB", "0")  # the CT is loaded lazily
+    _ct_stack(tmp_path / "ct", n=8)
+    win = MainWindow()
+    win.show()
+    win.open_paths([tmp_path / "ct", us_cine], wait=True)
+    tree = win.series_tree
+    assert tree.topLevelItemCount() == 2
+    titles = [tree.topLevelItem(i).text(0) for i in range(2)]
+    assert all(t.startswith("Study ") and "(1 series)" in t for t in titles)
+    assert win.series_count() == 2
+    for i in range(2):
+        win.select_index(i)
+        assert win.current is win.series[i]
+    ct = next(i for i, s in enumerate(win.series) if s.modality == "CT")
+    win.select_index(ct)
+    win.transport.last()
+    assert win.state.frame == 7 and not win.view.item.pixmap().isNull()
+    tree.topLevelItem(0).setSelected(True)  # clicking a study header changes nothing
+    win._on_tree_item(tree.topLevelItem(0))
+    assert win.current is win.series[ct]
+    win.close()

@@ -44,7 +44,7 @@ def reformat(series: Series, plane: str) -> Series:
     row_axis, col_axis, normal_axis = _axes(series)
     if plane == _AXIS_PLANE[normal_axis]:
         return series
-    frames = series.ensure_decoded()
+    frames = np.asarray(series.ensure_decoded())  # a lazy stack is loaded fully here
     s_slice, s_row, s_col = series.spacing or (1.0, 1.0, 1.0)
 
     if plane == _AXIS_PLANE[col_axis]:

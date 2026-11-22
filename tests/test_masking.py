@@ -14,7 +14,6 @@ from medconv.export import export_series
 from medconv.loader import load
 from medconv.masking import AVAILABLE, UNAVAILABLE, apply_mask, ultrasound_regions
 from medconv.render import render_frame
-from medconv.video import read_gray16  # noqa: F401  (import check)
 
 from .conftest import add_us_regions, base_dataset
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from .lazy import frame_min_max, sample_frames
 from .masking import apply_mask
 from .model import Series
 
@@ -49,11 +50,11 @@ def resolve_window(series: Series, spec: str | tuple[float, float] | None) -> tu
     if spec in CT_PRESETS:
         return CT_PRESETS[spec]
     if spec == "dicom":
-        return series.default_window or auto_window(frames)
+        return series.default_window or auto_window(sample_frames(frames))
     if spec == "auto":
-        return auto_window(frames)
+        return auto_window(sample_frames(frames))
     if spec == "full":
-        lo, hi = float(frames.min()), float(frames.max())
+        lo, hi = frame_min_max(frames)
         return ((lo + hi) / 2.0, max(hi - lo, 1.0))
     if "," in spec:
         c, w = spec.split(",", 1)
@@ -104,8 +105,8 @@ def full_range_encoding(series: Series) -> tuple[float, float]:
     (fractional rescale, PET, dose) is scaled linearly over 65535 levels.
     """
     frames = series.ensure_decoded()
-    lo, hi = float(frames.min()), float(frames.max())
-    integer = bool(np.all(np.equal(np.mod(frames, 1), 0)))
+    lo, hi = frame_min_max(frames)
+    integer = all(bool(np.all(np.equal(np.mod(f, 1), 0))) for f in frames)  # one slice at a time
     if integer and hi - lo <= 65535:
         intercept = lo if lo < 0 or hi > 65535 else 0.0
         return 1.0, intercept

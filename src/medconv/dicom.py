@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import warnings
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ from pydicom.uid import MPEGTransferSyntaxes
 
 from . import masking
 from .i18n import N_
+from .lazy import LazyStack, lazy_threshold_bytes
 from .masking import ultrasound_regions
 from .model import Series
 from .security import check_size, safe_name
@@ -297,6 +299,9 @@ def _summary(ds: Dataset) -> dict[str, object]:
         "manufacturer": str(ds.get("Manufacturer", "")),
         "series_description": str(ds.get("SeriesDescription", "")),
         "plane_axes": _plane_axes(ds),
+        # grouping key only: a hash, never the UID itself
+        "study": _short_hash(str(ds.get("StudyInstanceUID", ""))) if ds.get("StudyInstanceUID") else "",
+        "study_description": str(ds.get("StudyDescription", "")),
     }
 
 
@@ -369,15 +374,27 @@ def _stack_key(ds: Dataset, path: Path):
     return (0, pos, inst) if pos is not None else (1, inst, str(path))
 
 
-def load_series(paths: list[Path]) -> list[Series]:
+Progress = Callable[[str, int, int], None]  # (stage, done, total)
+
+
+def _decode_slice(path: Path) -> np.ndarray:
+    return decode_dataset(pydicom.dcmread(path))[0][0]
+
+
+def load_series(paths: list[Path], progress: Progress | None = None) -> list[Series]:
     """Group DICOM files into series and load them.
 
     Single-frame images sharing SeriesInstanceUID and size are stacked into one
     volume (or cine, for time-based modalities); multi-frame files stay separate.
+    Stacks above ``MEDCONV_LAZY_MB`` are decoded lazily, slice by slice.
     """
+    report = progress or (lambda stage, done, total: None)
     groups: dict[tuple, list[tuple[Path, Dataset]]] = defaultdict(list)
     singles: list[Path] = []
-    for p in paths:
+    total = len(paths)
+    for n, p in enumerate(paths, 1):
+        if n == 1 or n % 25 == 0 or n == total:
+            report(N_("Reading headers"), n, total)
         try:
             hdr = pydicom.dcmread(p, stop_before_pixels=True)
         except Exception as exc:  # noqa: BLE001 - report and skip unreadable files
@@ -393,14 +410,21 @@ def load_series(paths: list[Path]) -> list[Series]:
         else:
             groups[(str(uid), int(hdr.Rows), int(hdr.Columns))].append((p, hdr))
 
+    jobs = len(singles) + len(groups)
+    done = 0
     result: list[Series] = []
     for p in singles:
+        done += 1
+        report(N_("Loading images"), done, jobs)
         try:
             result.append(load_dicom_file(p))
         except Exception as exc:  # noqa: BLE001
             warnings.warn(f"skipping {p.name}: {exc}")
 
-    for (uid, _r, _c), members in groups.items():
+    lazy_limit = lazy_threshold_bytes()
+    for (uid, rows, cols), members in groups.items():
+        done += 1
+        report(N_("Loading images"), done, jobs)
         if len(members) == 1:
             try:
                 result.append(load_dicom_file(members[0][0]))
@@ -408,16 +432,20 @@ def load_series(paths: list[Path]) -> list[Series]:
                 warnings.warn(f"skipping {members[0][0].name}: {exc}")
             continue
         members.sort(key=lambda m: _stack_key(m[1], m[0]))
-        frames, used = [], []
-        for p, hdr in members:
-            try:
-                f, _ = decode_dataset(pydicom.dcmread(p))
-                frames.append(f[0])
-                used.append((p, hdr))
-            except Exception as exc:  # noqa: BLE001
-                warnings.warn(f"skipping {p.name}: {exc}")
-        if not frames:
-            continue
+        if float(len(members)) * rows * cols * 4 > lazy_limit:
+            used = members
+            frames = LazyStack([p for p, _ in used], rows, cols, _decode_slice)
+        else:
+            decoded, used = [], []
+            for p, hdr in members:
+                try:
+                    decoded.append(_decode_slice(p))
+                    used.append((p, hdr))
+                except Exception as exc:  # noqa: BLE001
+                    warnings.warn(f"skipping {p.name}: {exc}")
+            if not decoded:
+                continue
+            frames = np.stack(decoded).astype(np.float32)
         first = used[0][1]
         positions = [_slice_position(h) for _, h in used]
         gap = None
@@ -429,13 +457,13 @@ def load_series(paths: list[Path]) -> list[Series]:
         fps = _fps(first)
         kind = "cine" if modality in CINE_MODALITIES or fps else "volume"
         info = _summary(first)
-        info["frames"] = len(frames)
+        info["frames"] = len(used)
         result.append(
             Series(
                 label=_label(first, uid),
                 modality=modality,
                 kind=kind,
-                frames=np.stack(frames).astype(np.float32),
+                frames=frames,
                 fps=fps,
                 default_window=_default_window(first),
                 invert=str(first.get("PhotometricInterpretation", "")) == "MONOCHROME1",
@@ -446,7 +474,8 @@ def load_series(paths: list[Path]) -> list[Series]:
                 info=info,
             )
         )
-    result.sort(key=lambda s: (s.label, str(s.source_files[0]) if s.source_files else ""))
+    result.sort(key=lambda s: (str(s.info.get("study", "")), s.label,
+                               str(s.source_files[0]) if s.source_files else ""))
     _make_labels_unique(result)
     return result
 

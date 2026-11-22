@@ -11,6 +11,7 @@ from PIL import Image
 
 from . import __version__
 from .i18n import tr
+from .lazy import frame_min_max
 from .masking import UNAVAILABLE, apply_mask
 from .model import Series
 from .render import encode_full_range, full_range_encoding, render_frame, resolve_window, to_pil
@@ -186,7 +187,7 @@ def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool,
             mapping["masked_outside_ultrasound_regions"] = True
         return gen, mapping
     if depth == "float":
-        low = float(series.frames.min())
+        low = frame_min_max(series.frames)[0]
         gen = (Image.fromarray(np.ascontiguousarray(masked(series.frames[i], low), dtype=np.float32))
                for i in range(series.num_frames))
         return gen, {"encoding": "value = pixel (32-bit float, original units)", "slope": 1.0,

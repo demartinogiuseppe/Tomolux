@@ -29,8 +29,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QProgressDialog,
@@ -40,6 +38,8 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QToolBar,
+    QTreeWidget,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -64,7 +64,7 @@ _LABELS = [N_("dicom"), N_("auto"), N_("full"), N_("brain"), N_("subdural"), N_(
            # technical metadata keys (info table)
            N_("Modality"), N_("Sop class"), N_("Transfer syntax"), N_("Photometric"), N_("Bits stored"),
            N_("Pixel spacing"), N_("Manufacturer"), N_("Series description"), N_("Format"), N_("Dims"),
-           N_("Voxel mm"), N_("Note"), N_("Type of data"), N_("Number format"), N_("Duration s"), N_("Codec")]
+           N_("Voxel mm"), N_("Note"), N_("Study description"), N_("Type of data"), N_("Number format"), N_("Duration s"), N_("Codec")]
 _WINDOWS: list[QMainWindow] = []  # keeps windows alive across a language switch
 
 
@@ -95,18 +95,27 @@ def _message(parent: QWidget, icon: QMessageBox.Icon, text: str) -> None:
 
 
 class Task(QThread):
-    """Run ``fn`` off the UI thread; emit ``done(result)`` or ``failed(message)``."""
+    """Run ``fn`` off the UI thread; emit ``done(result)`` or ``failed(message)``.
+
+    With ``with_progress``, ``fn`` receives a ``report(stage, done, total)`` callback that
+    is relayed to the UI through the ``progress`` signal.
+    """
 
     done = Signal(object)
     failed = Signal(str)
+    progress = Signal(str, int, int)
 
-    def __init__(self, fn: Callable[[], object], parent: QObject | None = None):
+    def __init__(self, fn: Callable[..., object], parent: QObject | None = None, with_progress: bool = False):
         super().__init__(parent)
         self.fn = fn
+        self.with_progress = with_progress
 
     def run(self) -> None:  # noqa: D401 - Qt override
         try:
-            self.done.emit(self.fn())
+            if self.with_progress:
+                self.done.emit(self.fn(lambda stage, done, total: self.progress.emit(stage, done, total)))
+            else:
+                self.done.emit(self.fn())
         except Exception as exc:  # noqa: BLE001 - surfaced to the user
             traceback.print_exc()
             self.failed.emit(f"{type(exc).__name__}: {exc}")
@@ -423,11 +432,14 @@ class MainWindow(QMainWindow):
             self.addAction(a)
 
     def _build_series_dock(self) -> None:
-        self.series_list = QListWidget()
-        self.series_list.setIconSize(QPixmap(64, 64).size())
-        self.series_list.currentRowChanged.connect(self.select_series)
+        self.series_tree = QTreeWidget()
+        self.series_tree.setHeaderHidden(True)
+        self.series_tree.setIconSize(QPixmap(64, 64).size())
+        self.series_tree.setIndentation(14)
+        self.series_tree.currentItemChanged.connect(self._on_tree_item)
+        self._series_items: list[QTreeWidgetItem] = []
         dock = QDockWidget(tr("Series"), self)
-        dock.setWidget(self.series_list)
+        dock.setWidget(self.series_tree)
         dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
 
@@ -485,22 +497,41 @@ class MainWindow(QMainWindow):
 
     # ----------------------------------------------------------------- loading
 
-    def run_task(self, fn, on_done, label: str) -> Task:
+    def run_task(self, fn, on_done, label: str, with_progress: bool = False) -> Task:
         progress = QProgressDialog(label, "", 0, 0, self)
         progress.setCancelButton(None)
         progress.setWindowModality(Qt.WindowModality.WindowModal)
         progress.setMinimumDuration(300)
-        task = Task(fn, self)
+        task = Task(fn, self, with_progress)
         self._tasks.append(task)
+
+        def on_progress(stage: str, done: int, total: int) -> None:
+            progress.setLabelText(tr(stage) + (f"  {done} / {total}" if total else "…"))
+            progress.setMaximum(max(0, total))
+            progress.setValue(min(done, total) if total else 0)
+
+        task.progress.connect(on_progress)
 
         def finish():
             progress.close()
-            self._tasks.remove(task)
+
+        def forget():
+            # drop the reference only once the thread has really ended: destroying a
+            # QThread that is still running aborts the whole process
+            if task in self._tasks:
+                self._tasks.remove(task)
 
         task.done.connect(lambda r: (finish(), on_done(r)))
         task.failed.connect(lambda m: (finish(), _message(self, QMessageBox.Icon.Warning, m)))
+        task.finished.connect(forget)
         task.start()
         return task
+
+    def wait_for_tasks(self, timeout_ms: int = 30000) -> None:
+        """Block until background work has finished (used on close and by tests)."""
+        for t in list(self._tasks):
+            t.wait(timeout_ms)
+        QApplication.processEvents()
 
     def open_files(self) -> None:
         files, _ = QFileDialog.getOpenFileNames(self, tr("Open files"), self._last_dir)
@@ -514,20 +545,28 @@ class MainWindow(QMainWindow):
 
     def open_paths(self, paths: list[Path], wait: bool = False) -> None:
         self._last_dir = str(paths[0] if paths[0].is_dir() else paths[0].parent)
-        task = self.run_task(lambda: load(paths), self._on_loaded, tr("Reading files…"))
+        def work(report):
+            series, other = load(paths, progress=report)
+            thumbs = []
+            for n, s in enumerate(series, 1):  # thumbnails decode pixels: do it off the UI thread
+                report(N_("Preparing previews"), n, len(series))
+                thumbs.append(self._thumbnail_array(s))
+            return series, other, thumbs
+
+        task = self.run_task(work, self._on_loaded, tr("Reading files…"), with_progress=True)
         if wait:  # used by tests / command line
             task.wait()
             QApplication.processEvents()
 
     def _on_loaded(self, result) -> None:
-        series, other = result
+        series, other, thumbs = result
         if not series:
             _message(self, QMessageBox.Icon.Information, tr("No supported images found."))
             return
         self.transport.pause()
         self.series, self.states, self.reformats = series, {}, {}
-        self._populate_list()
-        self.series_list.setCurrentRow(0)
+        self._populate_list(thumbs)
+        self.select_index(0)
         msg = tr("{n} series loaded", n=len(series))
         if other:
             msg += tr(", {n} unsupported file(s) ignored", n=len(other))
@@ -537,30 +576,80 @@ class MainWindow(QMainWindow):
                               n=unmaskable)
         self.statusBar().showMessage(msg, 10000)
 
-    def _populate_list(self) -> None:
-        self.series_list.blockSignals(True)
-        self.series_list.clear()
+    def _populate_list(self, thumbs: list[np.ndarray | None] | None = None) -> None:
+        """Series grouped by study: Study → Series (non-DICOM files under 'Other files')."""
+        tree = self.series_tree
+        tree.blockSignals(True)
+        tree.clear()
+        self._series_items = []
+        studies: dict[str, QTreeWidgetItem] = {}
+        order: list[str] = []
         for s in self.series:
-            desc = str(s.info.get("series_description") or "")[:40]
+            key = str(s.info.get("study") or "")
+            if key not in studies:
+                order.append(key)
+                studies[key] = QTreeWidgetItem()
+                studies[key].setFlags(Qt.ItemFlag.ItemIsEnabled)
+        for n, key in enumerate(order, 1):
+            members = [s for s in self.series if str(s.info.get("study") or "") == key]
+            modalities = ", ".join(dict.fromkeys(m.modality for m in members if m.modality))
+            desc = next((str(m.info.get("study_description")) for m in members if m.info.get("study_description")), "")
+            if key:
+                title = tr("Study {n}", n=n) + (f" · {modalities}" if modalities else "") + (f" · {desc[:40]}" if desc else "")
+            else:
+                title = tr("Other files")
+            title += "  " + tr("({n} series)", n=len(members))
+            item = studies[key]
+            item.setText(0, title)
+            font = item.font(0)
+            font.setBold(True)
+            item.setFont(0, font)
+            tree.addTopLevelItem(item)
+        for i, s in enumerate(self.series):
+            sdesc = str(s.info.get("series_description") or "")[:40]
             text = tr("{label}\n{kind} · {n} fr · {modality}", label=s.label, kind=tr(s.kind),
                       n=s.num_frames or "?", modality=s.modality or s.info.get("format", ""))
-            item = QListWidgetItem(text + (f"\n{desc}" if desc else ""))
-            item.setIcon(self._thumbnail(s))
-            self.series_list.addItem(item)
-        self.series_list.blockSignals(False)
+            child = QTreeWidgetItem([text + (f"\n{sdesc}" if sdesc else "")])
+            child.setData(0, Qt.ItemDataRole.UserRole, i)
+            arr = thumbs[i] if thumbs is not None and i < len(thumbs) else self._thumbnail_array(s)
+            child.setIcon(0, self._icon(arr))
+            studies[str(s.info.get("study") or "")].addChild(child)
+            self._series_items.append(child)
+        tree.expandAll()
+        tree.blockSignals(False)
         self._set_enabled(bool(self.series))
 
-    def _thumbnail(self, s: Series) -> QIcon:
+    def series_count(self) -> int:
+        return len(self.series)
+
+    def select_index(self, index: int) -> None:
+        """Select series ``index`` in the tree (and show it)."""
+        if 0 <= index < len(self._series_items):
+            self.series_tree.setCurrentItem(self._series_items[index])
+
+    def _on_tree_item(self, item: QTreeWidgetItem | None, _previous=None) -> None:
+        if item is None:
+            return
+        index = item.data(0, Qt.ItemDataRole.UserRole)
+        if index is not None:
+            self.select_series(int(index))
+
+    def _thumbnail_array(self, s: Series) -> np.ndarray | None:
         if s.frames is None:
-            return self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
+            return None
         try:
             pix = render_frame(s, s.num_frames // 2, resolve_window(s, "dicom") if not s.is_color else None,
                                mask=self.hide_text)
             img = to_pil(pix, s.pixel_aspect)
             img.thumbnail((64, 64))
-            return QIcon(QPixmap.fromImage(to_qimage(np.asarray(img))))
+            return np.asarray(img)
         except Exception:  # noqa: BLE001 - a thumbnail is never worth an error dialog
-            return QIcon()
+            return None
+
+    def _icon(self, arr: np.ndarray | None) -> QIcon:
+        if arr is None:
+            return self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
+        return QIcon(QPixmap.fromImage(to_qimage(arr)))
 
     def dragEnterEvent(self, event) -> None:  # noqa: N802
         if event.mimeData().hasUrls():
@@ -686,7 +775,7 @@ class MainWindow(QMainWindow):
         elif s.mask_status == UNAVAILABLE:
             rows.append((tr("Burned-in text"), tr("possible, cannot be hidden automatically: {reason}",
                                                     reason=tr(s.mask_reason))))
-        skip = {"plane_axes", "rows", "columns", "frames"}
+        skip = {"plane_axes", "rows", "columns", "frames", "study"}
         rows += [(tr(k.replace("_", " ").capitalize()), v)
                  for k, v in s.info.items() if k not in skip and v not in ("", None, [])]
         self.info_table.setRowCount(len(rows))
@@ -848,10 +937,8 @@ class MainWindow(QMainWindow):
         return self
 
     def _populate_thumbnails(self) -> None:
-        for i, s in enumerate(self.series):
-            item = self.series_list.item(i)
-            if item is not None:
-                item.setIcon(self._thumbnail(s))
+        for item, s in zip(self._series_items, self.series):
+            item.setIcon(0, self._icon(self._thumbnail_array(s)))
 
     def _rebuild(self) -> "MainWindow":
         new = MainWindow(self.settings)
@@ -863,7 +950,7 @@ class MainWindow(QMainWindow):
         _WINDOWS.append(new)
         new.show()
         if row >= 0:
-            new.series_list.setCurrentRow(row)
+            new.select_index(row)
         self.close()
         if self in _WINDOWS:
             _WINDOWS.remove(self)
@@ -871,8 +958,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # noqa: N802
         self.transport.pause()
-        for t in list(self._tasks):
-            t.wait(5000)
+        self.wait_for_tasks()
         super().closeEvent(event)
 
 

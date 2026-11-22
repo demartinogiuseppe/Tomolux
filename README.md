@@ -50,6 +50,19 @@ medconv view /path/to/exam      # or: medconv-view
   at 8-bit, 16-bit, full-range lossless or float depth;
   **Save frame** saves what you see
 
+### Large exams and CDs
+
+- **Exam CDs/DVDs**: when a folder holds a `DICOMDIR`, only the images it lists are read,
+  so viewer programs and other files on the disc are ignored. A damaged DICOMDIR falls
+  back to scanning the folder.
+- The player groups series by **study** (Study 1, Study 2, …, with modality and study
+  description). Studies are told apart internally by a hash, and no patient name or date
+  is shown.
+- **Large series load lazily**: above 256 MB (`MEDCONV_LAZY_MB`), slices are decoded only when
+  shown or exported, with a cache of the most recent ones. A 1000-slice CT opens
+  immediately; coronal/sagittal views load the full volume only when you pick them.
+- A progress bar shows each stage while reading big folders.
+
 ## Usage
 
 ```bash
