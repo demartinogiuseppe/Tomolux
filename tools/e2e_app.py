@@ -73,7 +73,8 @@ def make_inputs(root: Path) -> np.ndarray:
 
 
 def run(app: str, *args: str) -> str:
-    r = subprocess.run([app, *args], capture_output=True, text=True, timeout=900)
+    # the console encoding differs between systems (cp1252 on Windows): checks use ASCII words
+    r = subprocess.run([app, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     if r.returncode != 0:
         raise SystemExit(f"FAILED: medconv {' '.join(args)}\n{r.stdout}\n{r.stderr}")
     return r.stdout
@@ -119,7 +120,7 @@ def main(argv: list[str]) -> int:
                     im.load()
             elif ext in (".mp4", ".mkv"):
                 cmd = [ffmpeg, "-v", "error", "-i", str(p), "-f", "null", "-"]
-                r = subprocess.run(cmd, capture_output=True, text=True)
+                r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
                 assert r.returncode == 0 and not r.stderr.strip(), f"{p.name}: {r.stderr}"
             elif ext == ".pdf":
                 assert p.read_bytes().startswith(b"%PDF"), p.name
@@ -146,7 +147,9 @@ def main(argv: list[str]) -> int:
             ).stdout
             assert raw, "empty video"
             w = h = None
-            probe = subprocess.run([ffmpeg, "-i", str(v)], capture_output=True, text=True).stderr
+            probe = subprocess.run(
+                [ffmpeg, "-i", str(v)], capture_output=True, text=True, encoding="utf-8", errors="replace"
+            ).stderr
             for token in probe.replace(",", " ").split():
                 if "x" in token and token.split("x")[0].isdigit() and token.split("x")[1].isdigit():
                     w, h = (int(x) for x in token.split("x"))
