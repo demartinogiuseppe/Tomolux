@@ -48,8 +48,8 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
                         capture_output=True, text=True, check=False)
     (out / "ffmpeg-version.txt").write_text(ff.stdout or ff.stderr, encoding="utf-8")
 
-    # full GPL/LGPL texts: downloaded by CI into packaging/licenses; GPL falls back to
-    # the copy shipped with pylibjpeg-libjpeg
+    # full GPL/LGPL texts are kept in packaging/licenses (from the SPDX licence list);
+    # GPL falls back to the copy shipped with pylibjpeg-libjpeg
     texts = root / "packaging" / "licenses"
     for name in ("GPL-3.0.txt", "LGPL-3.0.txt"):
         src = texts / name
