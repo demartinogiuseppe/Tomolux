@@ -32,6 +32,13 @@ LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|COPYRIGHT|NOTICE|README\.ijg)([
 QT_MODULES = ("qtbase", "qtsvg", "qtimageformats", "qtwayland")
 
 
+def _text(value) -> str:
+    """qt_attribution.json fields are strings or lists of strings."""
+    if isinstance(value, list):
+        return "\n  ".join(str(v).strip() for v in value)
+    return str(value).strip()
+
+
 def fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "medconv-build"})
     with urllib.request.urlopen(req, timeout=300) as resp:  # noqa: S310 - fixed https URLs
@@ -77,10 +84,10 @@ def qt(out: Path, sources: Path) -> str:
                     entries = json.load(tar.extractfile(member))  # type: ignore[arg-type]
                     for e in entries if isinstance(entries, list) else [entries]:
                         attributions.append(
-                            f"{e.get('Name', '?')} {e.get('Version', '')}\n"
+                            f"{_text(e.get('Name', '?'))} {_text(e.get('Version', ''))}\n"
                             f"  in {module} ({member.name.split('/', 1)[-1].rsplit('/', 1)[0]})\n"
-                            f"  licence: {e.get('License', '?')} ({e.get('LicenseId', '')})\n"
-                            f"  {e.get('Copyright', '').strip()}\n"
+                            f"  licence: {_text(e.get('License', '?'))} ({_text(e.get('LicenseId', ''))})\n"
+                            f"  {_text(e.get('Copyright', ''))}\n"
                         )
     (dest / "THIRD-PARTY-ATTRIBUTIONS.txt").write_text(
         f"Third-party code inside Qt {version} (from the qt_attribution.json files of its sources)\n\n"
