@@ -470,11 +470,11 @@ T: dict[str, tuple[str, str, str, str]] = {
         "MONOCHROME1-Invertierung ignorieren",
         "ignorar la inversión MONOCHROME1",
     ),
-    "resize factor (e.g. 4 for small NM images)": (
-        "fattore di ridimensionamento (es. 4 per piccole immagini di medicina nucleare)",
-        "facteur de redimensionnement (ex. 4 pour les petites images de médecine nucléaire)",
-        "Skalierungsfaktor (z. B. 4 für kleine nuklearmedizinische Bilder)",
-        "factor de escala (p. ej. 4 para imágenes pequeñas de medicina nuclear)",
+    "resize factor; default: images under 256 pixels (PET, NM) are enlarged, 1 keeps the original size": (
+        "fattore di ridimensionamento; di default le immagini sotto i 256 pixel (PET, MN) vengono ingrandite, 1 mantiene la dimensione originale",
+        "facteur de redimensionnement ; par défaut les images de moins de 256 pixels (TEP, MN) sont agrandies, 1 garde la taille d'origine",
+        "Skalierungsfaktor; standardmäßig werden Bilder unter 256 Pixeln (PET, NM) vergrößert, 1 behält die Originalgröße",
+        "factor de escala; por defecto las imágenes de menos de 256 píxeles (PET, MN) se amplían, 1 mantiene el tamaño original",
     ),
     "override frame rate for video output": (
         "imposta la frequenza dei fotogrammi del video",
@@ -1235,11 +1235,17 @@ T: dict[str, tuple[str, str, str, str]] = {
         "{label}: Farb-/Videodaten sind 8 Bit; mit Tiefe 8 exportiert",
         "{label}: los datos de color/vídeo son de 8 bits; exportados con profundidad 8",
     ),
-    "{formats} can only hold 8 bits; use PNG/TIFF (images) or MP4 with h265 / MKV (video) for depth {depth}": (
-        "{formats} supporta solo 8 bit; usa PNG/TIFF (immagini) o MP4 con h265 / MKV (video) per la profondità {depth}",
-        "{formats} ne gère que 8 bits ; utilisez PNG/TIFF (images) ou MP4 avec h265 / MKV (vidéo) pour la profondeur {depth}",
-        "{formats} kann nur 8 Bit speichern; für Tiefe {depth} PNG/TIFF (Bilder) oder MP4 mit h265 / MKV (Video) verwenden",
-        "{formats} solo admite 8 bits; use PNG/TIFF (imágenes) o MP4 con h265 / MKV (vídeo) para la profundidad {depth}",
+    "{label}: {formats} can only hold 8 bits; written at depth 8": (
+        "{label}: {formats} supporta solo 8 bit; scritto a profondità 8",
+        "{label} : {formats} ne gère que 8 bits ; écrit en profondeur 8",
+        "{label}: {formats} kann nur 8 Bit speichern; mit Tiefe 8 geschrieben",
+        "{label}: {formats} solo admite 8 bits; escrito con profundidad 8",
+    ),
+    "{label}: small images enlarged {factor}x (--scale 1 keeps the original size)": (
+        "{label}: immagini piccole ingrandite {factor}x (--scale 1 mantiene la dimensione originale)",
+        "{label} : petites images agrandies {factor}x (--scale 1 garde la taille d'origine)",
+        "{label}: kleine Bilder {factor}x vergrößert (--scale 1 behält die Originalgröße)",
+        "{label}: imágenes pequeñas ampliadas {factor}x (--scale 1 mantiene el tamaño original)",
     ),
     "depth 'float' is only available as TIFF": (
         "la profondità 'float' è disponibile solo in TIFF",

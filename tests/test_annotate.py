@@ -105,8 +105,8 @@ def test_contact_sheet_png_and_pdf(us_cine, tmp_path):
 
 def test_sheet_is_8_bit_only(ct_series):
     folder, _ = ct_series
-    with pytest.raises(ValueError, match="8 bits"):
-        plan_export(load([folder])[0][0], ["sheet"], depth="16")
+    plan = plan_export(load([folder])[0][0], ["sheet"], depth="16")
+    assert plan.formats == ["sheet"] and plan.depth == "8" and any("8 bits" in n for n in plan.notes)
 
 
 def test_cli_sheet_and_annotate(ct_series, tmp_path):

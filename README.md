@@ -109,7 +109,7 @@ medconv convert /path/to/exam -o out/
 medconv convert exam/ -o out/ -f png -f mp4 -w lung
 medconv convert ct/ -o out/ -f mp4 -p axial -p coronal -p sagittal
 medconv convert exam/ -o out/ -w 40,400          # center,width
-medconv convert scinti.dcm -o out/ --scale 4     # enlarge small NM matrices
+medconv convert scinti.dcm -o out/ --scale 1     # small NM/PET matrices are enlarged by default; keep 128 px
 
 # De-identified (pseudonymised) DICOM copies; ultrasound burned-in text removed from the pixels
 medconv anonymize exam/ -o anon/                     # random secret per run
@@ -124,7 +124,7 @@ medconv anonymize head_ct/ -o anon/ --deface         # experimental face removal
 
 | Profile | Content |
 |---|---|
-| `teaching` | PNG + MP4 with scale bar and orientation, anonymized |
+| `teaching` | PNG + MP4 (video only for clips and volumes) with scale bar and orientation, anonymized |
 | `slides` | PNG enlarged 2×, annotated |
 | `contact-sheet` | one overview page per series (PNG + PDF) |
 | `archive` | lossless 16-bit PNG + MKV + JSON |
@@ -169,6 +169,8 @@ ordinary files show 8. Choose what to keep:
 Above 8 bits a `<series>.json` file sits next to the output. It records how to get the
 real values back (`value = pixel * slope + intercept`, units, pixel spacing, frame rate)
 and contains no patient data. Integer data such as CT/MR is stored exactly: `"lossless": true`.
+JPG, GIF and contact sheets hold 8 bits only: asked for together with a higher depth they
+are written at depth 8 next to the other formats.
 `full` and `float` never resample pixels (`--scale` and aspect correction are skipped);
 spacing is recorded in the JSON instead.
 Colour images and videos are 8-bit by nature and stay 8-bit.

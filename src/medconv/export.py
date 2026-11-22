@@ -49,6 +49,29 @@ class ExportPlan:
     depth: str
     codec: str
     notes: list[str] = field(default_factory=list)
+    eight_bit: list[str] = field(default_factory=list)  # 8-bit-only formats, written at depth 8 alongside
+
+
+AUTO_SCALE_BELOW = 256  # images smaller than this (longest side, pixels) are enlarged ...
+AUTO_SCALE_TARGET = 512  # ... by a whole factor to at least this size
+
+
+def auto_scale(series: Series, depth: str = "8", fix_aspect: bool = True) -> float:
+    """Default resize factor: small images (PET, NM, ...) are enlarged for viewing.
+
+    Only for windowed output (depth 8/16); exact depths keep the original pixels. The size
+    considered is the output one, after the aspect correction (e.g. a coronal PET reformat
+    of 307 x 128 pixels with 2.5 mm slices and 5.3 mm pixels is 145 x 128 on screen).
+    """
+    if depth not in ("8", "16"):
+        return 1.0
+    h, w = series.shape
+    if fix_aspect:
+        h = round(h * series.pixel_aspect)
+    longest = max(h, w)
+    if longest <= 0 or longest >= AUTO_SCALE_BELOW:
+        return 1.0
+    return float(-(-AUTO_SCALE_TARGET // longest))
 
 
 def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str = "auto") -> ExportPlan:
@@ -75,17 +98,20 @@ def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str
         # a one-frame video is useless (and huge for radiographs): keep the image formats only
         fmts = [f for f in fmts if f not in VIDEO_FORMATS] or ["tiff" if depth == "float" else "png"]
         notes.append(tr("{label}: single image, video formats skipped", label=series.label))
+    eight_bit: list[str] = []
     if depth != "8":
-        bad = [f for f in fmts if f in EIGHT_BIT_ONLY]
-        if bad:
-            raise ValueError(
+        eight_bit = [f for f in fmts if f in EIGHT_BIT_ONLY]
+        if eight_bit:
+            notes.append(
                 tr(
-                    "{formats} can only hold 8 bits; use PNG/TIFF (images) "
-                    "or MP4 with h265 / MKV (video) for depth {depth}",
-                    formats=", ".join(bad).upper(),
-                    depth=depth,
+                    "{label}: {formats} can only hold 8 bits; written at depth 8",
+                    label=series.label,
+                    formats=", ".join(eight_bit).upper(),
                 )
             )
+            fmts = [f for f in fmts if f not in EIGHT_BIT_ONLY]
+            if not fmts:  # nothing left at the requested depth
+                return ExportPlan(eight_bit, "8", "h264", notes)
     if depth == "float" and any(f != "tiff" for f in fmts):
         raise ValueError(tr("depth 'float' is only available as TIFF"))
 
@@ -101,7 +127,7 @@ def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str
         raise ValueError(tr("H.264 is 8-bit; use --video-codec h265 (10-bit) or ffv1/mkv (lossless 16-bit)"))
     if depth == "full" and "mp4" in fmts:
         notes.append(tr("{label}: MP4 (HEVC 10-bit) is lossy; use MKV for lossless video", label=series.label))
-    return ExportPlan(fmts, depth, codec, notes)
+    return ExportPlan(fmts, depth, codec, notes, eight_bit)
 
 
 def export_series(
@@ -110,7 +136,7 @@ def export_series(
     formats: list[str],
     window: str | tuple[float, float] | None = None,
     invert: bool | None = None,
-    scale: float = 1.0,
+    scale: float | None = 1.0,  # None: auto_scale()
     fps: float | None = None,
     fix_aspect: bool = True,
     depth: str = "8",
@@ -145,6 +171,34 @@ def export_series(
     fmts, depth = list(plan.formats), plan.depth
 
     written: list[Path] = []
+    if plan.eight_bit and plan.eight_bit != fmts:
+        written += export_series(
+            series,
+            outdir,
+            plan.eight_bit,
+            window,
+            invert,
+            scale,
+            fps,
+            fix_aspect,
+            "8",
+            "auto",
+            None,
+            anonymize,
+            annotations,
+            sheet_tiles,
+            view,
+        )
+    if scale is None:
+        scale = auto_scale(series, depth, fix_aspect)
+        if scale != 1.0 and notes is not None:
+            notes.append(
+                tr(
+                    "{label}: small images enlarged {factor}x (--scale 1 keeps the original size)",
+                    label=series.label,
+                    factor=int(scale),
+                )
+            )
     rate = fps or series.fps or DEFAULT_FPS[series.kind]
     label = safe_name(series.label)
 

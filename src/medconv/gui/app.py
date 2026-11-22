@@ -423,8 +423,9 @@ class ExportDialog(QDialog):
         form.addRow(tr("Output folder"), out_row)
 
         self.scale = QDoubleSpinBox()
-        self.scale.setRange(0.1, 16)
-        self.scale.setValue(1.0)
+        self.scale.setRange(0.0, 16)
+        self.scale.setSpecialValueText(tr("auto"))  # 0: enlarge small images (PET, NM) automatically
+        self.scale.setValue(0.0)
         self.scale.setSingleStep(0.5)
         form.addRow(tr("Scale"), self.scale)
         self.fps = QDoubleSpinBox()
@@ -511,7 +512,7 @@ class ExportDialog(QDialog):
             formats=self.chosen_formats() or ["auto"],
             depth=self.depth_box.currentData(),
             video_codec=self.codec.currentData(),
-            scale=self.scale.value(),
+            scale=self.scale.value() or None,
             fps=self.fps.value() or None,
             fix_aspect=self.aspect.isChecked(),
             annotate=self.annotate.isChecked(),
@@ -525,7 +526,7 @@ class ExportDialog(QDialog):
             cb.setChecked(f in opts.formats)
         self.depth_box.setCurrentIndex(max(0, self.depth_box.findData(opts.depth)))
         self.codec.setCurrentIndex(max(0, self.codec.findData(opts.video_codec)))
-        self.scale.setValue(opts.scale)
+        self.scale.setValue(opts.scale or 0.0)
         self.fps.setValue(opts.fps or 0)
         self.aspect.setChecked(opts.fix_aspect)
         self.annotate.setChecked(opts.annotate)
@@ -1392,7 +1393,7 @@ class MainWindow(QMainWindow):
             return
         out = Path(dlg.outdir.text()).expanduser()
         opts = dict(
-            scale=dlg.scale.value(),
+            scale=dlg.scale.value() or None,
             fps=dlg.fps.value() or None,
             fix_aspect=dlg.aspect.isChecked(),
             depth=dlg.depth_box.currentData(),

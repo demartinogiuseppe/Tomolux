@@ -130,7 +130,7 @@ Scelte consigliate:
 | Obiettivo | Scelta |
 |---|---|
 | Una slide | profilo **slides** (PNG, dimensione 2×, barra di scala e lettere di orientamento) |
-| Un caso didattico | profilo **teaching** (PNG + MP4, annotati) |
+| Un caso didattico | profilo **teaching** (PNG, più MP4 per clip e volumi; annotati) |
 | Una panoramica di tutta la serie | profilo **contact-sheet** (una pagina PNG + un PDF) |
 | Una clip per PowerPoint/Keynote | MP4, codec `h264` |
 | Una figura con sfumature morbide | PNG, profondità `16` |

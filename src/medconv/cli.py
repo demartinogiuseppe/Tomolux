@@ -320,7 +320,11 @@ def add_export_options(sp) -> None:
     g = sp.add_mutually_exclusive_group()
     g.add_argument("--invert", action="store_true", help=tr("force inverted grayscale"))
     g.add_argument("--no-invert", action="store_true", help=tr("ignore MONOCHROME1 inversion"))
-    sp.add_argument("--scale", type=float, help=tr("resize factor (e.g. 4 for small NM images)"))
+    sp.add_argument(
+        "--scale",
+        type=float,
+        help=tr("resize factor; default: images under 256 pixels (PET, NM) are enlarged, 1 keeps the original size"),
+    )
     sp.add_argument("--fps", type=float, help=tr("override frame rate for video output"))
     sp.add_argument(
         "-d",

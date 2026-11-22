@@ -26,7 +26,7 @@ class ExportOptions:
     video_codec: str = "auto"
     window: str | None = None  # "dicom", "auto", a CT preset or "C,W"
     invert: bool | None = None
-    scale: float = 1.0
+    scale: float | None = None  # None: enlarge small images automatically
     fps: float | None = None
     fix_aspect: bool = True
     planes: list[str] = field(default_factory=lambda: ["acquired"])
@@ -73,14 +73,14 @@ class ExportOptions:
             raise ValueError(f"unknown colour map {self.colormap!r}")
         if self.slab is not None:
             Slab.parse(self.slab)
-        if self.scale <= 0 or self.sheet_tiles < 1:
+        if (self.scale is not None and self.scale <= 0) or self.sheet_tiles < 1:
             raise ValueError("scale and sheet tiles must be positive")
 
 
 BUILTIN: dict[str, tuple[str, ExportOptions]] = {
     "teaching": (
         N_("PNG slices and MP4 videos with scale bar and orientation, anonymized"),
-        ExportOptions(formats=["png", "mp4"], annotate=True),
+        ExportOptions(formats=["png", "auto"], annotate=True),  # auto: video only for clips and volumes
     ),
     "slides": (
         N_("Single PNG images, enlarged 2x, with scale bar and orientation"),

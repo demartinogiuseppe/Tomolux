@@ -109,8 +109,6 @@ def test_hevc_10_bit_video(ct_series, tmp_path):
 @pytest.mark.parametrize(
     "fmts,depth,codec,msg",
     [
-        (["jpg"], "16", "auto", "8 bits"),
-        (["gif"], "full", "auto", "8 bits"),
         (["png"], "float", "auto", "only available as TIFF"),
         (["mkv"], "8", "h264", "ffv1"),
         (["mp4"], "16", "h264", "H.264 is 8-bit"),
@@ -149,7 +147,20 @@ def test_cli_depth_and_sidecar_has_no_patient_data(ct_series, tmp_path):
     assert suffixes == [".json", ".mkv", ".png"]
     text = next(out.glob("*.json")).read_text()
     assert "Rossi" not in text and "PID" not in text and "Ospedale" not in text
-    assert main(["convert", str(folder), "-o", str(out), "-d", "16", "-f", "jpg"]) == 1
+    out2 = tmp_path / "o2"  # an 8-bit-only format next to a 16-bit one: written at depth 8, no failure
+    assert main(["convert", str(folder), "-o", str(out2), "-d", "16", "-f", "png", "-f", "jpg"]) == 0
+    assert len(list(out2.rglob("*.jpg"))) == 5 and len(list(out2.rglob("*.png"))) == 5
+    png = next(out2.rglob("*.png"))
+    assert Image.open(png).mode.startswith("I")  # still 16-bit
+
+
+def test_eight_bit_formats_are_written_at_depth_8(ct_series):
+    folder, _ = ct_series
+    s = load([folder])[0][0]
+    plan = plan_export(s, ["png", "jpg", "gif"], "16")
+    assert plan.formats == ["png"] and plan.depth == "16" and plan.eight_bit == ["jpg", "gif"]
+    only = plan_export(s, ["jpg"], "full")
+    assert only.formats == ["jpg"] and only.depth == "8"
 
 
 @pytest.mark.parametrize("w,h", [(48, 32), (128, 8), (1, 1), (33, 17), (500, 3)])

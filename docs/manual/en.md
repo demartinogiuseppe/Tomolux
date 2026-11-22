@@ -128,7 +128,7 @@ Good choices:
 | Goal | Choice |
 |---|---|
 | A slide | profile **slides** (PNG, 2× size, scale bar and orientation letters) |
-| A teaching case | profile **teaching** (PNG + MP4, annotated) |
+| A teaching case | profile **teaching** (PNG, plus MP4 for clips and volumes; annotated) |
 | An overview of a whole series | profile **contact-sheet** (one PNG page + a PDF) |
 | A clip for PowerPoint/Keynote | MP4, codec `h264` |
 | A figure with smooth gradients | PNG, depth `16` |

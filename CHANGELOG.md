@@ -33,6 +33,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
   colour images without a frame rate are shown as **stills** (separate captures, browsed at
   1 image/s and exported as PNG) instead of being treated as a 15 fps clip.
 - PET and nuclear medicine series open in the *hot iron* colour map (can be changed per series).
+- Small images (under 256 pixels on screen, e.g. PET and NM) are enlarged to at least
+  512 pixels by default in 8/16-bit exports (`--scale 1` keeps the original size; the
+  player's export dialog shows "auto").
+- JPG, GIF and contact sheets asked for together with a depth above 8 are written at
+  depth 8 next to the other formats, instead of stopping the whole export.
+- The **teaching** profile makes videos only of clips and volumes (PNG only for single
+  images and stills).
 
 ### Fixed
 - Stacks used the display window of their first slice, which can be an outlier (a real MR

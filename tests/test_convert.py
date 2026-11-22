@@ -196,3 +196,45 @@ def test_single_image_skips_video_formats(mono1, tmp_path):
     assert plan.formats == ["png"] and any("video formats skipped" in n for n in plan.notes)
     assert plan_export(series[0], ["mp4"]).formats == ["png"]
     assert plan_export(series[0], ["mkv"], depth="float").formats == ["tiff"]
+
+
+def test_small_images_are_enlarged_by_default(tmp_path):
+    """PET/NM-sized images are enlarged by the CLI; --scale 1 and exact depths keep them as they are."""
+    from pydicom.uid import generate_uid
+
+    from medconv.cli import main
+    from medconv.export import auto_scale
+    from medconv.loader import load
+
+    from .conftest import base_dataset
+
+    ds = base_dataset("1.2.840.10008.5.1.4.1.1.20", "NM", generate_uid())
+    ds.set_pixel_data(np.arange(3 * 128 * 128, dtype=np.uint16).reshape(3, 128, 128), "MONOCHROME2", 16)
+    ds.save_as(tmp_path / "nm.dcm", enforce_file_format=True)
+    s = load([tmp_path / "nm.dcm"])[0][0]
+    assert auto_scale(s) == 4.0 and auto_scale(s, "full") == 1.0
+    for args, size in ((["-f", "png"], 512), (["-f", "png", "--scale", "1"], 128), (["-f", "png", "-d", "full"], 128)):
+        out = tmp_path / f"o{len(args)}{size}"
+        assert main(["convert", str(tmp_path / "nm.dcm"), "-o", str(out), *args]) == 0
+        assert Image.open(next(out.rglob("*.png"))).size == (size, size)
+
+
+def test_teaching_profile_makes_videos_only_of_clips_and_volumes(ct_series, mono1, tmp_path):
+    from medconv.cli import main
+
+    folder, _ = ct_series
+    out = tmp_path / "t"
+    assert main(["convert", str(folder), str(mono1), "-o", str(out), "--profile", "teaching"]) == 0
+    videos = sorted(p.name.split("_")[0] for p in out.rglob("*.mp4"))
+    assert videos == ["CT"]  # the single CR image gets a PNG only
+    assert any(p.name.startswith("CR") for p in out.rglob("*.png"))
+
+
+def test_auto_scale_uses_the_displayed_size():
+    from medconv.export import auto_scale
+    from medconv.model import Series
+
+    frames = np.zeros((2, 307, 128), np.float32)  # coronal PET: 307 thin slices x 128 pixels
+    s = Series(label="pt", modality="PT", kind="volume", frames=frames, pixel_aspect=2.5 / 5.3)
+    assert auto_scale(s) == 4.0  # shown as 145 x 128
+    assert auto_scale(s, fix_aspect=False) == 1.0  # 307 pixels without the correction
