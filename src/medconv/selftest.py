@@ -20,10 +20,10 @@ Check = tuple[str, Callable[[Path], str]]
 
 def _dicom(arr: np.ndarray, photometric: str = "MONOCHROME2", bits: int = 12):
     from pydicom.dataset import Dataset, FileMetaDataset
-    from pydicom.uid import ExplicitVRLittleEndian, generate_uid
+    from pydicom.uid import UID, ExplicitVRLittleEndian, generate_uid
 
     meta = FileMetaDataset()
-    meta.MediaStorageSOPClassUID = "1.2.840.10008.5.1.4.1.1.7"
+    meta.MediaStorageSOPClassUID = UID("1.2.840.10008.5.1.4.1.1.7")
     meta.MediaStorageSOPInstanceUID = generate_uid()
     meta.TransferSyntaxUID = ExplicitVRLittleEndian
     ds = Dataset()
@@ -51,7 +51,7 @@ def _roundtrip(tmp: Path, ts_name: str) -> str:
     path = tmp / f"{ts_name}.dcm"
     ds.save_as(path, enforce_file_format=True)
     series = load([path])[0]
-    if not series or not np.array_equal(series[0].frames[0], arr.astype(np.float32)):
+    if not series or not np.array_equal(series[0].ensure_decoded()[0], arr.astype(np.float32)):
         raise AssertionError("decoded pixels differ")
     return "encode + decode exact"
 
@@ -98,7 +98,7 @@ def _jpeg_baseline(tmp: Path) -> str:
     ds["PixelData"].VR = "OB"
     path = tmp / "jpeg.dcm"
     ds.save_as(path, enforce_file_format=True)
-    frame = load([path])[0][0].frames[0]
+    frame = load([path])[0][0].ensure_decoded()[0]
     if not (frame[5, 5, 0] > 150 and frame[5, 25, 0] < 60):
         raise AssertionError("unexpected colours")
     return "colour JPEG decoded"
@@ -114,14 +114,14 @@ def _video(tmp: Path) -> str:
     w.close()
     if decode_video(tmp / "a.mp4")[0].shape[0] != 3:
         raise AssertionError("H.264 round trip failed")
-    frames16 = [np.full((32, 48), v, np.uint16) for v in (0, 30000, 65535)]
+    frames_16 = [np.full((32, 48), v, np.uint16) for v in (0, 30000, 65535)]
     for codec, name in (("h265", "b.mp4"), ("ffv1", "c.mkv")):
         w = VideoWriter(tmp / name, 48, 32, 10, codec, sixteen_bit=True)
-        for f in frames16:
-            w.add(f)
+        for f16 in frames_16:
+            w.add(f16)
         w.close()
     back = read_gray16(tmp / "c.mkv")
-    if not all(np.array_equal(a, b) for a, b in zip(frames16, back)):
+    if not all(np.array_equal(a, b) for a, b in zip(frames_16, back, strict=True)):
         raise AssertionError("FFV1 is not lossless")
     if read_gray16(tmp / "b.mp4").shape[0] != 3:
         raise AssertionError("H.265 round trip failed")
@@ -139,7 +139,7 @@ def _volumes(tmp: Path) -> str:
     sitk.WriteImage(sitk.GetImageFromArray(vol.astype(np.int16)), str(tmp / "v.nrrd"))
     series, _ = load([tmp / "v.nii.gz", tmp / "v.nrrd"])
     if sorted(s.num_frames for s in series) != [4, 6]:
-        raise AssertionError(f"unexpected volumes: {[s.frames.shape for s in series]}")
+        raise AssertionError(f"unexpected volumes: {[s.shape for s in series]}")
     return "NIfTI (nibabel), NRRD (SimpleITK)"
 
 

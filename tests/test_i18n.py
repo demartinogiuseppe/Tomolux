@@ -60,10 +60,15 @@ def test_default_is_english_even_with_a_foreign_locale(monkeypatch, capsys, tmp_
     assert "no image series found" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("code,expected", [("it", "nessuna serie di immagini trovata"),
-                                           ("fr", "aucune série d'images trouvée"),
-                                           ("de", "keine Bildserien gefunden"),
-                                           ("es", "no se encontraron series de imágenes")])
+@pytest.mark.parametrize(
+    "code,expected",
+    [
+        ("it", "nessuna serie di immagini trovata"),
+        ("fr", "aucune série d'images trouvée"),
+        ("de", "keine Bildserien gefunden"),
+        ("es", "no se encontraron series de imágenes"),
+    ],
+)
 def test_cli_lang_option(capsys, tmp_path, code, expected):
     assert main(["--lang", code, "info", str(tmp_path)]) == 1
     assert expected in capsys.readouterr().err

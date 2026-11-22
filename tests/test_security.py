@@ -90,8 +90,10 @@ def test_interfile_symlink_out_of_folder_is_rejected(tmp_path, secret):
         ("b.mhd", "ObjectType = Image\nNDims = 2\nDimSize = 4 4\nElementType = MET_UCHAR\nElementDataFile = {ref}\n"),
         ("c.mha", "ObjectType = Image\nNDims = 2\nDimSize = 4 4\nElementType = MET_UCHAR\nElementDataFile = {ref}\n"),
         ("d.nhdr", "NRRD0004\ntype: uchar\ndimension: 2\nsizes: 4 4\nencoding: raw\ndata file: {ref}\n"),
-        ("e.mhd", "ObjectType = Image\nNDims = 2\nDimSize = 4 4\nElementType = MET_UCHAR\n"
-                  "ElementDataFile = LIST\n{ref}\n"),
+        (
+            "e.mhd",
+            "ObjectType = Image\nNDims = 2\nDimSize = 4 4\nElementType = MET_UCHAR\nElementDataFile = LIST\n{ref}\n",
+        ),
     ],
 )
 def test_itk_headers_cannot_reference_outside_files(tmp_path, secret, name, header):
@@ -125,8 +127,22 @@ def test_contained_file_rules(tmp_path, secret):
 
 def test_ffmpeg_refuses_playlists_and_concat_disguised_as_video(tmp_path, secret):
     clip = tmp_path / "ok.avi"
-    subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-                    "testsrc=size=32x32:rate=5:duration=1", "-c:v", "mjpeg", str(clip)], check=True)
+    subprocess.run(
+        [
+            ffmpeg_exe(),
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=32x32:rate=5:duration=1",
+            "-c:v",
+            "mjpeg",
+            str(clip),
+        ],
+        check=True,
+    )
     (tmp_path / "hls.ts").write_text(f"#EXTM3U\n#EXTINF:1.0,\nfile://{secret}\n#EXT-X-ENDLIST\n")
     (tmp_path / "cat.mp4").write_text("ffconcat version 1.0\nfile ok.avi\n")
     series, _ = load([tmp_path])

@@ -82,7 +82,8 @@ def check_size(nbytes: float, what: str) -> None:
 
 # ffmpeg: local files only, and only real video demuxers (no playlists, concat, images, devices).
 FFMPEG_INPUT_PARAMS = [
-    "-protocol_whitelist", "file,pipe",
+    "-protocol_whitelist",
+    "file,pipe",
     "-format_whitelist",
     "avi,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpeg,mpegts,mpegvideo,m4v,h264,hevc,asf,mjpeg,flv",
 ]

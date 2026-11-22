@@ -89,7 +89,9 @@ def render_frame(
     else:
         if window is None:
             window = resolve_window(series, None)
-        img = apply_window(frame, *window, depth=depth)
+        assert window is not None  # grayscale series always get a window
+        center, width = window
+        img = apply_window(frame, center, width, depth=depth)
         if series.invert if invert is None else invert:
             img = np.iinfo(img.dtype).max - img
     if mask and series.keep_regions:

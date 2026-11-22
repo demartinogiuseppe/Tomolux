@@ -99,10 +99,13 @@ class SettingsDialog(QDialog):
         self.anonymize = QCheckBox(tr("Anonymize exports (recommended)"))
         self.anonymize.setChecked(current.anonymize)
         form.addRow(self.anonymize)
-        a_note = QLabel(tr(
-            "Exported images and videos never contain DICOM metadata. With this option, text burned "
-            "into ultrasound images (name, date, hospital) is also blacked out, using the image regions "
-            "recorded by the scanner. Files without usable regions are reported."))
+        a_note = QLabel(
+            tr(
+                "Exported images and videos never contain DICOM metadata. With this option, text burned "
+                "into ultrasound images (name, date, hospital) is also blacked out, using the image regions "
+                "recorded by the scanner. Files without usable regions are reported."
+            )
+        )
         a_note.setWordWrap(True)
         a_note.setStyleSheet("color: gray;")
         form.addRow(a_note)

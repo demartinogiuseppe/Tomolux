@@ -70,6 +70,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p out
+          # software bill of materials: every Python component of this build, with versions and licences
+          python -m pip install -q cyclonedx-bom
+          python -m cyclonedx_py environment --of JSON -o out/medconv-${{ matrix.name }}-sbom.cdx.json
           case "$RUNNER_OS" in
             Windows) powershell -Command "Compress-Archive -Path dist/medconv -DestinationPath out/medconv-${{ matrix.name }}.zip" ;;
             macOS)   ditto -c -k --keepParent dist/medconv.app out/medconv-${{ matrix.name }}.zip ;;

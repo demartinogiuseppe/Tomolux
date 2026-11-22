@@ -42,8 +42,12 @@ def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
     # CT volume: planes, presets, scrolling
     ct = next(i for i, s in enumerate(win.series) if s.modality == "CT")
     win.select_index(ct)
-    assert [win.plane_combo.itemText(i) for i in range(win.plane_combo.count())] == \
-        ["acquired", "axial", "coronal", "sagittal"]
+    assert [win.plane_combo.itemText(i) for i in range(win.plane_combo.count())] == [
+        "acquired",
+        "axial",
+        "coronal",
+        "sagittal",
+    ]
     win.set_frame(3)
     assert win.transport.frame_label.text() == "4 / 5"
     win._apply_preset("bone")
@@ -76,8 +80,9 @@ def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
 
     # export current series with current display settings
     out = tmp_path / "exp"
-    win.run_export([(win.current, None, None)], ["png"], out, {"scale": 1.0, "fps": None, "fix_aspect": True},
-                   wait=True)
+    win.run_export(
+        [(win.current, None, None)], ["png"], out, {"scale": 1.0, "fps": None, "fix_aspect": True}, wait=True
+    )
     win.wait_for_tasks()
     assert len(list(out.rglob("*.png"))) == 25
 
@@ -134,13 +139,19 @@ def test_slider_scrubbing_updates_image(app, player):
     assert win.state.frame == 7 and t.frame_label.text() == "8 / 12"
     assert win.view.item.pixmap().toImage() != first
     # clicking on the groove jumps there instead of paging
-    from PySide6.QtCore import QPointF, QEvent
+    from PySide6.QtCore import QEvent, QPointF
     from PySide6.QtGui import QMouseEvent
 
     t.slider.resize(400, 20)
     x = t.slider.width() - 2
-    press = QMouseEvent(QEvent.Type.MouseButtonPress, QPointF(x, 10), QPointF(x, 10),
-                        Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+    press = QMouseEvent(
+        QEvent.Type.MouseButtonPress,
+        QPointF(x, 10),
+        QPointF(x, 10),
+        Qt.MouseButton.LeftButton,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
     t.slider.mousePressEvent(press)
     assert win.state.frame == 11
 
@@ -217,9 +228,13 @@ def test_export_dialog_depth_options(app, ct_series, tmp_path, monkeypatch):
     assert not dlg.formats["jpg"].isChecked()  # JPEG cannot hold 16 bits
     assert not dlg.formats["mp4"].isChecked() and dlg.formats["png"].isChecked()
     out = tmp_path / "e"
-    win.run_export([(win.current, win.state.window, None)], ["png", "mkv"], out,
-                   {"scale": 1.0, "fps": None, "fix_aspect": True, "depth": "full", "video_codec": "auto"},
-                   wait=True)
+    win.run_export(
+        [(win.current, win.state.window, None)],
+        ["png", "mkv"],
+        out,
+        {"scale": 1.0, "fps": None, "fix_aspect": True, "depth": "full", "video_codec": "auto"},
+        wait=True,
+    )
     win.wait_for_tasks()
     names = sorted(p.suffix for p in win.last_export)
     assert ".mkv" in names and ".json" in names and names.count(".png") == 5
@@ -258,8 +273,9 @@ def test_viewer_hides_burned_in_text_by_default(app, us_with_text):
 
 
 def test_export_follows_anonymize_setting(app, us_with_text, tmp_path):
-    from PIL import Image
     import numpy as np
+    from PIL import Image
+
     from medconv.gui import app as gui_app
     from medconv.gui.settings import Settings
 
@@ -278,6 +294,7 @@ def test_export_follows_anonymize_setting(app, us_with_text, tmp_path):
 
 def test_language_switch_rebuilds_window_and_keeps_series(app, ct_series):
     from PySide6.QtWidgets import QDialogButtonBox, QToolBar
+
     from medconv.gui.settings import Settings, SettingsDialog
 
     folder, _ = ct_series

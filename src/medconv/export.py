@@ -69,9 +69,14 @@ def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str
     if depth != "8":
         bad = [f for f in fmts if f in EIGHT_BIT_ONLY]
         if bad:
-            raise ValueError(tr("{formats} can only hold 8 bits; use PNG/TIFF (images) "
-                                "or MP4 with h265 / MKV (video) for depth {depth}",
-                                formats=", ".join(bad).upper(), depth=depth))
+            raise ValueError(
+                tr(
+                    "{formats} can only hold 8 bits; use PNG/TIFF (images) "
+                    "or MP4 with h265 / MKV (video) for depth {depth}",
+                    formats=", ".join(bad).upper(),
+                    depth=depth,
+                )
+            )
     if depth == "float" and any(f != "tiff" for f in fmts):
         raise ValueError(tr("depth 'float' is only available as TIFF"))
 
@@ -113,8 +118,14 @@ def export_series(
     if notes is not None:
         notes.extend(plan.notes)
         if anonymize and series.mask_status == UNAVAILABLE:
-            notes.append(tr("{label}: burned-in text could not be removed automatically ({reason}); "
-                            "check the images before sharing", label=series.label, reason=tr(series.mask_reason)))
+            notes.append(
+                tr(
+                    "{label}: burned-in text could not be removed automatically ({reason}); "
+                    "check the images before sharing",
+                    label=series.label,
+                    reason=tr(series.mask_reason),
+                )
+            )
     mask = anonymize and series.can_mask
     outdir.mkdir(parents=True, exist_ok=True)
     fmts, depth = list(plan.formats), plan.depth
@@ -144,8 +155,13 @@ def export_series(
     if exact and (abs(scale - 1.0) > 1e-3 or (fix_aspect and abs(series.pixel_aspect - 1.0) > 1e-3)):
         scale, fix_aspect = 1.0, False
         if notes is not None:
-            notes.append(tr("{label}: depth {depth} keeps original pixels (no resize); "
-                            "spacing is in the JSON sidecar", label=series.label, depth=depth))
+            notes.append(
+                tr(
+                    "{label}: depth {depth} keeps original pixels (no resize); spacing is in the JSON sidecar",
+                    label=series.label,
+                    depth=depth,
+                )
+            )
 
     images, mapping = _iter_images(series, window, invert, scale, fix_aspect, depth, mask)
     sinks = [_make_sink(fmt, outdir, label, rate, plan.codec, depth) for fmt in fmts]
@@ -161,8 +177,7 @@ def export_series(
     return written
 
 
-def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool, depth: str = "8",
-                 mask: bool = False):
+def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool, depth: str = "8", mask: bool = False):
     """(frames generator, value mapping). Video is streamed from disk.
 
     Masking happens before any resampling, on the original pixel grid of the regions.
@@ -175,38 +190,54 @@ def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool,
     if series.frames is None and series.video_file is not None:
         gen = (to_pil(masked(f), series.pixel_aspect, scale, fix_aspect) for f in iter_video_frames(series.video_file))
         return gen, {}
-    series.ensure_decoded()
+    frames = series.ensure_decoded()
     if depth == "full":
         slope, intercept = full_range_encoding(series)
-        mapping = {"encoding": "value = pixel * slope + intercept", "slope": slope, "intercept": intercept,
-                   "lossless": slope == 1.0}
-        gen = (to_pil(masked(encode_full_range(series.frames[i], slope, intercept)), series.pixel_aspect, scale,
-                      fix_aspect)
-               for i in range(series.num_frames))
+        mapping = {
+            "encoding": "value = pixel * slope + intercept",
+            "slope": slope,
+            "intercept": intercept,
+            "lossless": slope == 1.0,
+        }
+        gen = (
+            to_pil(masked(encode_full_range(frames[i], slope, intercept)), series.pixel_aspect, scale, fix_aspect)
+            for i in range(series.num_frames)
+        )
         if regions:
             mapping["masked_outside_ultrasound_regions"] = True
         return gen, mapping
     if depth == "float":
         low = frame_min_max(series.frames)[0]
-        gen = (Image.fromarray(np.ascontiguousarray(masked(series.frames[i], low), dtype=np.float32))
-               for i in range(series.num_frames))
-        return gen, {"encoding": "value = pixel (32-bit float, original units)", "slope": 1.0,
-                     "intercept": 0.0, "lossless": True}
+        gen = (
+            Image.fromarray(np.ascontiguousarray(masked(frames[i], low), dtype=np.float32))
+            for i in range(series.num_frames)
+        )
+        return gen, {
+            "encoding": "value = pixel (32-bit float, original units)",
+            "slope": 1.0,
+            "intercept": 0.0,
+            "lossless": True,
+        }
     win = resolve_window(series, window)
     bits = 16 if depth == "16" else 8
     mapping = {}
     if bits == 16 and win is not None:
         c, w = win
-        mapping = {"encoding": "windowed: pixel 0 = value <= C-W/2, 65535 = value >= C+W/2",
-                   "window_center": c, "window_width": w}
-    gen = (to_pil(render_frame(series, i, win, invert, depth=bits, mask=mask), series.pixel_aspect, scale,
-                  fix_aspect)
-           for i in range(series.num_frames))
+        mapping = {
+            "encoding": "windowed: pixel 0 = value <= C-W/2, 65535 = value >= C+W/2",
+            "window_center": c,
+            "window_width": w,
+        }
+    gen = (
+        to_pil(render_frame(series, i, win, invert, depth=bits, mask=mask), series.pixel_aspect, scale, fix_aspect)
+        for i in range(series.num_frames)
+    )
     return gen, mapping
 
 
-def _write_sidecar(series: Series, outdir: Path, label: str, depth: str, mapping: dict,
-                   rate: float, scale: float, fix_aspect: bool) -> Path:
+def _write_sidecar(
+    series: Series, outdir: Path, label: str, depth: str, mapping: dict, rate: float, scale: float, fix_aspect: bool
+) -> Path:
     """Technical description of the exported values. Contains no patient data."""
     info = {
         "generator": f"medconv {__version__}",
@@ -221,7 +252,8 @@ def _write_sidecar(series: Series, outdir: Path, label: str, depth: str, mapping
         **mapping,
         "display_inverted": bool(series.invert) if depth in ("full", "float") else None,
         "spacing_mm": {"slice": series.spacing[0], "row": series.spacing[1], "column": series.spacing[2]}
-        if series.spacing else None,
+        if series.spacing
+        else None,
         "resampled": bool(abs(scale - 1) > 1e-3 or (fix_aspect and abs(series.pixel_aspect - 1) > 1e-3)),
         "frame_rate": rate if series.num_frames > 1 else None,
         "stored_window": list(series.default_window) if series.default_window else None,
@@ -294,8 +326,12 @@ class _GifSink:
         if not self.frames:
             return []
         self.frames[0].save(
-            self.dst, save_all=True, append_images=self.frames[1:],
-            duration=max(20, round(1000.0 / self.fps)), loop=0, optimize=False,
+            self.dst,
+            save_all=True,
+            append_images=self.frames[1:],
+            duration=max(20, round(1000.0 / self.fps)),
+            loop=0,
+            optimize=False,
         )
         return [self.dst]
 

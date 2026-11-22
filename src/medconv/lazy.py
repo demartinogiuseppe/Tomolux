@@ -36,8 +36,14 @@ class LazyStack:
     ndim = 3
     dtype = np.dtype(np.float32)
 
-    def __init__(self, files: list[Path], rows: int, cols: int,
-                 decode: Callable[[Path], np.ndarray], cache_size: int = CACHE_SLICES):
+    def __init__(
+        self,
+        files: list[Path],
+        rows: int,
+        cols: int,
+        decode: Callable[[Path], np.ndarray],
+        cache_size: int = CACHE_SLICES,
+    ):
         self.files = list(files)
         self.shape = (len(self.files), rows, cols)
         self._decode = decode
@@ -71,7 +77,7 @@ class LazyStack:
             if arr.shape != self.shape[1:]:
                 raise ValueError(f"slice size {arr.shape} differs from the series {self.shape[1:]}")
         except Exception as exc:  # noqa: BLE001 - one bad slice must not break the series
-            warnings.warn(f"{self.files[index].name}: {exc}; shown as a blank slice")
+            warnings.warn(f"{self.files[index].name}: {exc}; shown as a blank slice", stacklevel=2)
             arr = np.zeros(self.shape[1:], np.float32)
         self._cache[index] = arr
         while len(self._cache) > self._cache_size:

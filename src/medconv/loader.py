@@ -25,7 +25,7 @@ def dicomdir_files(dicomdir: Path) -> list[Path] | None:
 
         fs = FileSet(dicomdir)
     except Exception as exc:  # noqa: BLE001 - fall back to scanning the folder
-        warnings.warn(f"{dicomdir}: unreadable DICOMDIR ({exc}); scanning the folder instead")
+        warnings.warn(f"{dicomdir}: unreadable DICOMDIR ({exc}); scanning the folder instead", stacklevel=2)
         return None
     root = dicomdir.parent.resolve()
     files: list[Path] = []
@@ -55,13 +55,14 @@ def collect_files(inputs: list[Path], recursive: bool = True) -> list[Path]:
             else:
                 files.append(p)
         else:
-            warnings.warn(f"not found: {p}")
+            warnings.warn(f"not found: {p}", stacklevel=2)
     unique = list(dict.fromkeys(files))
     return [f for f in unique if f.name.upper() not in SKIP_NAMES and not f.name.startswith(".")]
 
 
-def load(inputs: list[Path], recursive: bool = True,
-         progress: Progress | None = None) -> tuple[list[Series], list[Path]]:
+def load(
+    inputs: list[Path], recursive: bool = True, progress: Progress | None = None
+) -> tuple[list[Series], list[Path]]:
     """Load everything under ``inputs``. Returns (series, unrecognised files).
 
     ``progress(stage, done, total)`` is called while scanning and loading.
@@ -83,7 +84,7 @@ def load(inputs: list[Path], recursive: bool = True,
                 series.extend(LOADERS[kind](f))
             except Exception as exc:  # noqa: BLE001 - report and continue with other files
                 first = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
-                warnings.warn(f"skipping {f.name}: {first}")
+                warnings.warn(f"skipping {f.name}: {first}", stacklevel=2)
         elif is_companion(f, file_set):
             continue
         elif is_dicom(f):

@@ -94,8 +94,22 @@ def test_interfile_dynamic(tmp_path):
 
 def test_plain_video_streams_to_png_and_mp4(tmp_path):
     src = tmp_path / "endo.avi"
-    subprocess.run([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-                    "testsrc=size=96x64:rate=10:duration=2", "-c:v", "mjpeg", str(src)], check=True)
+    subprocess.run(
+        [
+            ffmpeg_exe(),
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=96x64:rate=10:duration=2",
+            "-c:v",
+            "mjpeg",
+            str(src),
+        ],
+        check=True,
+    )
     s = load([src])[0][0]
     assert s.kind == "video" and s.fps == pytest.approx(10)
     out = export_series(s, tmp_path / "o", ["png", "mp4"])

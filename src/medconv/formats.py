@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -21,7 +22,21 @@ NIFTI_SUFFIXES = (".nii", ".nii.gz", ".mgz", ".mgh")  # nibabel also reads FreeS
 # MINC is not accepted: MINC2 is HDF5, whose external-storage datasets can reference arbitrary files.
 ITK_SUFFIXES = (".nrrd", ".nhdr", ".mha", ".mhd", ".gipl", ".gipl.gz")
 INTERFILE_SUFFIXES = (".hv", ".h33", ".h00")
-VIDEO_SUFFIXES = (".mp4", ".m4v", ".mov", ".avi", ".mkv", ".webm", ".wmv", ".mpg", ".mpeg", ".m2v", ".ts", ".h264", ".hevc")
+VIDEO_SUFFIXES = (
+    ".mp4",
+    ".m4v",
+    ".mov",
+    ".avi",
+    ".mkv",
+    ".webm",
+    ".wmv",
+    ".mpg",
+    ".mpeg",
+    ".m2v",
+    ".ts",
+    ".h264",
+    ".hevc",
+)
 # Raw data files that belong to a header file next to them.
 COMPANION_SUFFIXES = (".img", ".img.gz", ".raw", ".zraw", ".i33", ".i00", ".a00", ".dat")
 
@@ -106,7 +121,7 @@ def _volume_series(
 def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
     import nibabel as nib
 
-    img = nib.load(str(path))
+    img: Any = nib.load(str(path))  # nibabel image classes differ in what they expose
     if img.get_data_dtype().names:  # structured RGB types
         raise ValueError(f"{path.name}: RGB {fmt} is not supported")
     try:
@@ -145,8 +160,11 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
     fps = 1.0 / tr if tr and tr > 0 else None
     mid = data.shape[2] // 2
     cine = np.ascontiguousarray(data[:, :, mid, :].transpose(2, 1, 0)[:, ::-1, ::-1])
-    out.append(_volume_series(f"{base}_t", cine, spacing, {**info, "note": f"slice {mid} over time"}, path,
-                              fps=fps, kind="cine"))
+    out.append(
+        _volume_series(
+            f"{base}_t", cine, spacing, {**info, "note": f"slice {mid} over time"}, path, fps=fps, kind="cine"
+        )
+    )
     return out
 
 
@@ -213,7 +231,7 @@ def check_itk_header(path: Path) -> None:
         if word == "LOCAL":
             return
         if word == "LIST":
-            names = [ln.strip() for ln in lines[i + 1:] if ln.strip()]
+            names = [ln.strip() for ln in lines[i + 1 :] if ln.strip()]
             if not names:
                 raise UnsafeReference(f"{path.name}: empty data file list")
             for n in names:
@@ -223,7 +241,9 @@ def check_itk_header(path: Path) -> None:
             prefix = value.split()[0].split("%", 1)[0].replace("\\", "/")
             base = path.parent.resolve()
             if Path(prefix).is_absolute() or not (base / (prefix or ".")).resolve().is_relative_to(base):
-                raise UnsafeReference(f"{path.name}: data file pattern {value.split()[0]!r} is outside the header's folder")
+                raise UnsafeReference(
+                    f"{path.name}: data file pattern {value.split()[0]!r} is outside the header's folder"
+                )
             return
         contained_file(path, value)
         return
@@ -262,9 +282,9 @@ def load_interfile(path: Path) -> list[Series]:
         # Many NM exports store a Windows path; accept it only if the file sits next to the header.
         data_path = contained_file(path, Path(data_name.replace("\\", "/")).name)
 
-    cols = int(_hget(hdr, "matrix size [1]", "matrix size[1]", default="0"))
-    rows = int(_hget(hdr, "matrix size [2]", "matrix size[2]", default="0"))
-    nbytes = int(_hget(hdr, "number of bytes per pixel", default="2"))
+    cols = int(_hget(hdr, "matrix size [1]", "matrix size[1]") or "0")
+    rows = int(_hget(hdr, "matrix size [2]", "matrix size[2]") or "0")
+    nbytes = int(_hget(hdr, "number of bytes per pixel") or "2")
     fmt = (_hget(hdr, "number format", default="unsigned integer") or "").lower()
     order = (_hget(hdr, "imagedata byte order", default="BIGENDIAN") or "").upper()
     offset = int(_hget(hdr, "data offset in bytes", default="0") or 0)
@@ -283,8 +303,9 @@ def load_interfile(path: Path) -> list[Series]:
     check_size(data_path.stat().st_size / max(1, nbytes) * 4, "Interfile data")
     raw = np.fromfile(data_path, dtype=dtype, offset=offset)
     per = rows * cols
-    declared = _hget(hdr, "total number of images", "number of images/energy window",
-                     "number of images", "number of slices")
+    declared = _hget(
+        hdr, "total number of images", "number of images/energy window", "number of images", "number of slices"
+    )
     n = int(declared) if declared and declared.strip().isdigit() else raw.size // per
     n = max(1, min(n, raw.size // per))
     frames = raw[: n * per].reshape(n, rows, cols).astype(np.float32)
@@ -315,8 +336,18 @@ def load_interfile(path: Path) -> list[Series]:
     else:
         kind = "cine"  # dynamic, gated, static multi-view, whole body...
     info = {"format": "Interfile", "type_of_data": data_type or "unknown", "number_format": f"{fmt}, {nbytes} B"}
-    return [_volume_series(f"NM_INTERFILE_{_hash(str(path.resolve()))}", frames, (sz, sy, sx), info, path,
-                           modality="NM", fps=fps, kind=kind)]
+    return [
+        _volume_series(
+            f"NM_INTERFILE_{_hash(str(path.resolve()))}",
+            frames,
+            (sz, sy, sx),
+            info,
+            path,
+            modality="NM",
+            fps=fps,
+            kind=kind,
+        )
+    ]
 
 
 # --------------------------------------------------------------------------- plain video
@@ -345,8 +376,14 @@ def load_video(path: Path) -> list[Series]:
             mask_status="unavailable",
             mask_reason=N_("plain video files carry no Ultrasound Regions"),
             source_files=[path],
-            info={"format": full_suffix(path).lstrip(".").upper(), "rows": h, "columns": w,
-                  "frames": est, "duration_s": round(duration, 2), "codec": meta.get("codec", "")},
+            info={
+                "format": full_suffix(path).lstrip(".").upper(),
+                "rows": h,
+                "columns": w,
+                "frames": est,
+                "duration_s": round(duration, 2),
+                "codec": meta.get("codec", ""),
+            },
         )
     ]
 

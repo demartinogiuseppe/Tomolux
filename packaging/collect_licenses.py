@@ -22,8 +22,19 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
     versions = []
     for dist in sorted(distributions(), key=lambda d: d.metadata["Name"].lower()):
         name = dist.metadata["Name"]
-        if name.lower() in {"pip", "setuptools", "wheel", "pyinstaller", "pyinstaller-hooks-contrib",
-                            "pytest", "pluggy", "iniconfig", "packaging", "altgraph", "pyflakes"}:
+        if name.lower() in {
+            "pip",
+            "setuptools",
+            "wheel",
+            "pyinstaller",
+            "pyinstaller-hooks-contrib",
+            "pytest",
+            "pluggy",
+            "iniconfig",
+            "packaging",
+            "altgraph",
+            "pyflakes",
+        }:
             continue
         lic = dist.metadata.get("License-Expression") or dist.metadata.get("License") or ""
         versions.append(f"{name}=={dist.version}    {lic.splitlines()[0] if lic else ''}")
@@ -44,8 +55,9 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
 
     import imageio_ffmpeg
 
-    ff = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-version"],
-                        capture_output=True, text=True, check=False)
+    ff = subprocess.run(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-version"], capture_output=True, text=True, check=False
+    )
     (out / "ffmpeg-version.txt").write_text(ff.stdout or ff.stderr, encoding="utf-8")
 
     # full GPL/LGPL texts are kept in packaging/licenses (from the SPDX licence list);

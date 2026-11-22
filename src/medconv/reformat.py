@@ -18,7 +18,7 @@ _AXIS_PLANE = {0: "sagittal", 1: "coronal", 2: "axial"}  # plane perpendicular t
 
 
 def _axes(series: Series) -> tuple[int, int, int]:
-    """Dominant patient axis (0=x,1=y,2=z) along which the column index grows, the row index grows, and slices advance."""
+    """Dominant patient axis (0=x,1=y,2=z) of: column index growth, row index growth, slice direction."""
     axes = series.info.get("plane_axes")
     if isinstance(axes, (list, tuple)) and len(axes) == 3:
         return tuple(int(a) for a in axes)  # type: ignore[return-value]

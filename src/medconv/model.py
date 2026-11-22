@@ -4,11 +4,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
+if TYPE_CHECKING:
+    from .lazy import LazyStack
+
 Kind = Literal["image", "volume", "cine", "video"]
+
+
+def _as_int(value: object) -> int:
+    try:
+        return int(value)  # type: ignore[call-overload]
+    except (TypeError, ValueError):
+        return 0
 
 
 @dataclass
@@ -24,7 +34,7 @@ class Series:
     label: str
     modality: str
     kind: Kind
-    frames: np.ndarray | None
+    frames: np.ndarray | LazyStack | None
     is_color: bool = False
     fps: float | None = None
     default_window: tuple[float, float] | None = None
@@ -43,20 +53,20 @@ class Series:
     @property
     def num_frames(self) -> int:
         if self.frames is None:
-            return int(self.info.get("frames", 0) or 0)
+            return _as_int(self.info.get("frames"))
         return int(self.frames.shape[0])
 
     @property
     def shape(self) -> tuple[int, int]:
         if self.frames is None:
-            return int(self.info.get("rows", 0)), int(self.info.get("columns", 0))
+            return _as_int(self.info.get("rows")), _as_int(self.info.get("columns"))
         return int(self.frames.shape[1]), int(self.frames.shape[2])
 
     @property
     def can_mask(self) -> bool:
         return bool(self.keep_regions)
 
-    def ensure_decoded(self) -> np.ndarray:
+    def ensure_decoded(self) -> np.ndarray | LazyStack:
         """Decode encapsulated video into RGB frames if needed."""
         if self.frames is None:
             if self.video_file is None:

@@ -82,10 +82,12 @@ class ScrubSlider(QSlider):
     def value_at(self, x: float) -> int:
         opt = QStyleOptionSlider()
         self.initStyleOption(opt)
-        groove = self.style().subControlRect(QStyle.ComplexControl.CC_Slider, opt,
-                                             QStyle.SubControl.SC_SliderGroove, self)
-        handle = self.style().subControlRect(QStyle.ComplexControl.CC_Slider, opt,
-                                             QStyle.SubControl.SC_SliderHandle, self)
+        groove = self.style().subControlRect(
+            QStyle.ComplexControl.CC_Slider, opt, QStyle.SubControl.SC_SliderGroove, self
+        )
+        handle = self.style().subControlRect(
+            QStyle.ComplexControl.CC_Slider, opt, QStyle.SubControl.SC_SliderHandle, self
+        )
         span = max(1, groove.width() - handle.width())
         pos = int(x - groove.x() - handle.width() / 2)
         return QStyle.sliderValueFromPosition(self.minimum(), self.maximum(), pos, span, opt.upsideDown)
@@ -163,13 +165,21 @@ class TransportBar(QWidget):
         self._pause_icon = st.standardIcon(QStyle.StandardPixmap.SP_MediaPause)
 
         self.first_btn = button(QStyle.StandardPixmap.SP_MediaSkipBackward, tr("First frame (Home)"), self.first)
-        self.back_btn = button(QStyle.StandardPixmap.SP_MediaSeekBackward,
-                               tr("Previous frame (←), hold to repeat"), lambda: self.step(-1), repeat=True)
+        self.back_btn = button(
+            QStyle.StandardPixmap.SP_MediaSeekBackward,
+            tr("Previous frame (←), hold to repeat"),
+            lambda: self.step(-1),
+            repeat=True,
+        )
         self.reverse_btn = button(reverse_icon, tr("Play backwards (J)"), self.toggle_reverse)
         self.play_btn = button(play_icon, tr("Play / pause (Space, L / K)"), self.toggle_play)
         self.stop_btn = button(QStyle.StandardPixmap.SP_MediaStop, tr("Stop and rewind to the first frame"), self.stop)
-        self.fwd_btn = button(QStyle.StandardPixmap.SP_MediaSeekForward,
-                              tr("Next frame (→), hold to repeat"), lambda: self.step(1), repeat=True)
+        self.fwd_btn = button(
+            QStyle.StandardPixmap.SP_MediaSeekForward,
+            tr("Next frame (→), hold to repeat"),
+            lambda: self.step(1),
+            repeat=True,
+        )
         self.last_btn = button(QStyle.StandardPixmap.SP_MediaSkipForward, tr("Last frame (End)"), self.last)
         self.loop_btn = button(QStyle.StandardPixmap.SP_BrowserReload, tr("Loop"), lambda: None, checkable=True)
         self.loop_btn.setChecked(True)
@@ -207,8 +217,15 @@ class TransportBar(QWidget):
         top.addWidget(self.frame_label)
         controls = QHBoxLayout()
         controls.setContentsMargins(4, 0, 4, 2)
-        for w in (self.first_btn, self.back_btn, self.reverse_btn, self.play_btn, self.stop_btn,
-                  self.fwd_btn, self.last_btn):
+        for w in (
+            self.first_btn,
+            self.back_btn,
+            self.reverse_btn,
+            self.play_btn,
+            self.stop_btn,
+            self.fwd_btn,
+            self.last_btn,
+        ):
             controls.addWidget(w)
         controls.addSpacing(12)
         controls.addWidget(self.loop_btn)
@@ -236,8 +253,19 @@ class TransportBar(QWidget):
         self.fps.setValue(fps)
         self.fps.blockSignals(False)
         multi = count > 1
-        for w in (self.first_btn, self.back_btn, self.reverse_btn, self.play_btn, self.stop_btn,
-                  self.fwd_btn, self.last_btn, self.slider, self.loop_btn, self.speed, self.fps):
+        for w in (
+            self.first_btn,
+            self.back_btn,
+            self.reverse_btn,
+            self.play_btn,
+            self.stop_btn,
+            self.fwd_btn,
+            self.last_btn,
+            self.slider,
+            self.loop_btn,
+            self.speed,
+            self.fps,
+        ):
             w.setEnabled(multi)
         self.set_index(index)
 

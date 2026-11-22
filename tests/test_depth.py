@@ -30,7 +30,7 @@ def test_full_range_png_is_lossless_hu(ct_series, tmp_path):
     assert meta["lossless"] and meta["units"] == "HU" and meta["slope"] == 1.0
     pngs = sorted(p for p in paths if p.suffix == ".png")
     assert len(pngs) == 5
-    for png, frame in zip(pngs, s.frames):
+    for png, frame in zip(pngs, s.frames, strict=True):
         assert Image.open(png).mode == "I;16"
         assert np.array_equal(_decode(png, meta), frame)
 
@@ -52,7 +52,7 @@ def test_full_range_fractional_values_are_scaled(us_cine, tmp_path):
     meta = _sidecar(paths)
     assert meta["lossless"] is False
     pngs = sorted(p for p in paths if p.suffix == ".png")
-    err = max(np.abs(_decode(p, meta) - f).max() for p, f in zip(pngs, s.frames))
+    err = max(np.abs(_decode(p, meta) - f).max() for p, f in zip(pngs, s.frames, strict=True))
     assert err <= meta["slope"] / 2 + 1e-6
 
 
@@ -62,7 +62,7 @@ def test_float_tiff_is_exact(ct_series, tmp_path):
     paths = export_series(s, tmp_path, ["auto"], depth="float")
     tiffs = sorted(p for p in paths if p.suffix == ".tiff")
     assert len(tiffs) == 5
-    for t, frame in zip(tiffs, s.frames):
+    for t, frame in zip(tiffs, s.frames, strict=True):
         arr = np.asarray(Image.open(t))
         assert arr.dtype == np.float32 and np.array_equal(arr, frame)
 
@@ -72,8 +72,11 @@ def test_windowed_16_bit_has_more_levels_than_8(ct_series, tmp_path):
     s = load([folder])[0][0]
     s.frames = np.stack([np.tile(np.linspace(-200, 300, 1000, dtype=np.float32), (4, 1))] * 5)  # 0.5 HU steps
     p8 = export_series(s, tmp_path / "a", ["png"], window=(50, 520), fix_aspect=False)[0]
-    p16 = [p for p in export_series(s, tmp_path / "b", ["png"], window=(50, 520), depth="16", fix_aspect=False)
-           if p.suffix == ".png"][0]
+    p16 = [
+        p
+        for p in export_series(s, tmp_path / "b", ["png"], window=(50, 520), depth="16", fix_aspect=False)
+        if p.suffix == ".png"
+    ][0]
     a8, a16 = np.asarray(Image.open(p8)), np.asarray(Image.open(p16))
     assert a16.dtype == np.uint16 and a16.max() > 255
     assert len(np.unique(a8[0])) <= 256
@@ -89,7 +92,7 @@ def test_lossless_mkv_matches_png(ct_series, tmp_path):
     video = read_gray16(mkv)
     pngs = sorted(p for p in paths if p.suffix == ".png")
     assert video.shape[0] == 5
-    for frame, png in zip(video, pngs):
+    for frame, png in zip(video, pngs, strict=True):
         assert np.array_equal(frame, np.asarray(Image.open(png)))
 
 

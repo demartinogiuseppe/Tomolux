@@ -21,7 +21,7 @@ from . import masking
 from .i18n import N_
 from .lazy import LazyStack, lazy_threshold_bytes
 from .masking import ultrasound_regions
-from .model import Series
+from .model import Kind, Series
 from .security import check_size, safe_name
 from .tempfiles import private_tempdir
 
@@ -347,6 +347,7 @@ def load_dicom_file(path: Path) -> Series:
 
     frames, is_color = decode_dataset(ds)
     n = frames.shape[0]
+    kind: Kind
     if n == 1:
         kind = "image"
     elif base["fps"] is not None or modality in CINE_MODALITIES or modality == "NM":
@@ -398,7 +399,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
         try:
             hdr = pydicom.dcmread(p, stop_before_pixels=True)
         except Exception as exc:  # noqa: BLE001 - report and skip unreadable files
-            warnings.warn(f"skipping {p.name}: {exc}")
+            warnings.warn(f"skipping {p.name}: {exc}", stacklevel=2)
             continue
         if "Rows" not in hdr:
             continue  # SR, KO, PR, ... without pixels
@@ -419,7 +420,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
         try:
             result.append(load_dicom_file(p))
         except Exception as exc:  # noqa: BLE001
-            warnings.warn(f"skipping {p.name}: {exc}")
+            warnings.warn(f"skipping {p.name}: {exc}", stacklevel=2)
 
     lazy_limit = lazy_threshold_bytes()
     for (uid, rows, cols), members in groups.items():
@@ -429,20 +430,23 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
             try:
                 result.append(load_dicom_file(members[0][0]))
             except Exception as exc:  # noqa: BLE001
-                warnings.warn(f"skipping {members[0][0].name}: {exc}")
+                warnings.warn(f"skipping {members[0][0].name}: {exc}", stacklevel=2)
             continue
         members.sort(key=lambda m: _stack_key(m[1], m[0]))
+        used: list[tuple[Path, Dataset]]
+        frames: np.ndarray | LazyStack
         if float(len(members)) * rows * cols * 4 > lazy_limit:
             used = members
             frames = LazyStack([p for p, _ in used], rows, cols, _decode_slice)
         else:
-            decoded, used = [], []
-            for p, hdr in members:
+            decoded: list[np.ndarray] = []
+            used = []
+            for p, member_hdr in members:
                 try:
                     decoded.append(_decode_slice(p))
-                    used.append((p, hdr))
+                    used.append((p, member_hdr))
                 except Exception as exc:  # noqa: BLE001
-                    warnings.warn(f"skipping {p.name}: {exc}")
+                    warnings.warn(f"skipping {p.name}: {exc}", stacklevel=2)
             if not decoded:
                 continue
             frames = np.empty((len(decoded), rows, cols), np.float32)  # no extra copies
@@ -458,7 +462,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
             gap = float(np.median(diffs)) if diffs.size else None
         modality = str(first.get("Modality", "OT") or "OT")
         fps = _fps(first)
-        kind = "cine" if modality in CINE_MODALITIES or fps else "volume"
+        kind: Kind = "cine" if modality in CINE_MODALITIES or fps else "volume"
         info = _summary(first)
         info["frames"] = len(used)
         result.append(
@@ -477,8 +481,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
                 info=info,
             )
         )
-    result.sort(key=lambda s: (str(s.info.get("study", "")), s.label,
-                               str(s.source_files[0]) if s.source_files else ""))
+    result.sort(key=lambda s: (str(s.info.get("study", "")), s.label, str(s.source_files[0]) if s.source_files else ""))
     _make_labels_unique(result)
     return result
 

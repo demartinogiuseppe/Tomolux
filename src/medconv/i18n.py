@@ -31,7 +31,7 @@ def load_catalog(code: str) -> dict[str, str]:
     if code == DEFAULT_LANGUAGE:
         return {}
     try:
-        text = resources.files("medconv").joinpath("locales", f"{code}.json").read_text(encoding="utf-8")
+        text = resources.files("medconv").joinpath("locales").joinpath(f"{code}.json").read_text(encoding="utf-8")
     except (FileNotFoundError, OSError):
         return {}
     return {k: v for k, v in json.loads(text).items() if isinstance(v, str) and v}

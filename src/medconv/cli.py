@@ -19,15 +19,27 @@ from .security import printable
 from .video import VIDEO_CODECS
 
 
-def _warn_fmt(message, category, filename, lineno, file=None, line=None):
+def _warn_fmt(
+    message: Warning | str, category: type[Warning], filename: str, lineno: int, line: str | None = None
+) -> str:
     return tr("warning: {message}", message=printable(message)) + "\n"
 
 
 warnings.formatwarning = _warn_fmt
 
 # row names of `medconv info`, translated when printed
-_INFO_ROWS = [N_("modality"), N_("syntax"), N_("size"), N_("spacing mm"), N_("fps"), N_("window"),
-              N_("pixel aspect"), N_("description"), N_("files"), N_("burned-in")]
+_INFO_ROWS = [
+    N_("modality"),
+    N_("syntax"),
+    N_("size"),
+    N_("spacing mm"),
+    N_("fps"),
+    N_("window"),
+    N_("pixel aspect"),
+    N_("description"),
+    N_("files"),
+    N_("burned-in"),
+]
 
 
 def cmd_info(args) -> int:
@@ -60,8 +72,7 @@ def cmd_info(args) -> int:
         if s.mask_status == AVAILABLE:
             row("burned-in", tr("removable (ultrasound regions found)"))
         elif s.mask_status == UNAVAILABLE:
-            row("burned-in", tr("may be present, cannot be removed automatically ({reason})",
-                                reason=tr(s.mask_reason)))
+            row("burned-in", tr("may be present, cannot be removed automatically ({reason})", reason=tr(s.mask_reason)))
     if other:
         print("\n" + tr("{n} file(s) not recognised as supported medical images", n=len(other)))
     if not series:
@@ -100,14 +111,30 @@ def cmd_convert(args) -> int:
             jobs.append(reformat(s, plane) if plane != "acquired" else s)
     for s in jobs:
         if isinstance(window, str) and window in CT_PRESETS and s.modality not in ("CT", ""):
-            print(tr("warning: {label}: preset '{preset}' is meant for CT (HU), modality is {modality}",
-                     label=s.label, preset=window, modality=s.modality), file=sys.stderr)
+            print(
+                tr(
+                    "warning: {label}: preset '{preset}' is meant for CT (HU), modality is {modality}",
+                    label=s.label,
+                    preset=window,
+                    modality=s.modality,
+                ),
+                file=sys.stderr,
+            )
         notes: list[str] = []
         try:
             paths = export_series(
-                s, args.output, args.format or ["auto"], window=window, invert=invert,
-                scale=args.scale, fps=args.fps, fix_aspect=not args.no_aspect,
-                depth=args.depth, video_codec=args.video_codec, notes=notes, anonymize=anonymize,
+                s,
+                args.output,
+                args.format or ["auto"],
+                window=window,
+                invert=invert,
+                scale=args.scale,
+                fps=args.fps,
+                fix_aspect=not args.no_aspect,
+                depth=args.depth,
+                video_codec=args.video_codec,
+                notes=notes,
+                anonymize=anonymize,
             )
         except Exception as exc:  # noqa: BLE001 - keep going with the other series
             failures += 1
@@ -117,13 +144,27 @@ def cmd_convert(args) -> int:
             print(tr("note: {message}", message=printable(n)), file=sys.stderr)
         summary = ", ".join(sorted({p.suffix[1:] for p in paths}))
         masked = tr(", burned-in text masked") if anonymize and s.can_mask else ""
-        print(tr("{label} [{kind}, {n} frame(s)] -> {files} file(s) ({summary})",
-                 label=s.label, kind=s.kind, n=s.num_frames, files=len(paths), summary=summary) + masked)
+        print(
+            tr(
+                "{label} [{kind}, {n} frame(s)] -> {files} file(s) ({summary})",
+                label=s.label,
+                kind=s.kind,
+                n=s.num_frames,
+                files=len(paths),
+                summary=summary,
+            )
+            + masked
+        )
         if s.burned_in_risk and not (anonymize and s.can_mask):
             unmasked.append(s.label)
     if unmasked:
-        print(tr("note: {n} series may contain burned-in text (patient data in the pixels); "
-                 "check before sharing", n=len(unmasked)), file=sys.stderr)
+        print(
+            tr(
+                "note: {n} series may contain burned-in text (patient data in the pixels); check before sharing",
+                n=len(unmasked),
+            ),
+            file=sys.stderr,
+        )
     if other and args.verbose:
         for p in other:
             print(tr("skipped (unsupported): {path}", path=printable(p)), file=sys.stderr)
@@ -172,16 +213,23 @@ def cmd_anonymize(args) -> int:
     if masked:
         print(tr("{n} ultrasound file(s): burned-in text removed from the pixels", n=masked))
     if unmasked:
-        print(tr("note: {n} file(s) may still contain burned-in text (no usable ultrasound regions); "
-                 "check them before sharing", n=unmasked), file=sys.stderr)
+        print(
+            tr(
+                "note: {n} file(s) may still contain burned-in text (no usable ultrasound regions); "
+                "check them before sharing",
+                n=unmasked,
+            ),
+            file=sys.stderr,
+        )
     return 1 if errors else 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="medconv", description=tr("Medical imaging viewer and converter."))
     p.add_argument("--version", action="version", version=f"medconv {__version__}")
-    p.add_argument("--lang", choices=sorted(LANGUAGES),
-                   help=tr("interface language (default: English, or MEDCONV_LANG)"))
+    p.add_argument(
+        "--lang", choices=sorted(LANGUAGES), help=tr("interface language (default: English, or MEDCONV_LANG)")
+    )
     sub = p.add_subparsers(dest="command", required=True)
 
     def add_inputs(sp):
@@ -195,27 +243,49 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("convert", help=tr("convert to PNG/JPEG/TIFF/MP4/MKV/GIF"))
     add_inputs(sp)
     sp.add_argument("-o", "--output", type=Path, required=True, help=tr("output folder"))
-    sp.add_argument("-f", "--format", action="append", choices=ALL_FORMATS,
-                    help=tr("output format, repeatable (default: auto)"))
-    sp.add_argument("-w", "--window",
-                    help=tr("dicom (default), auto, full, a CT preset ({presets}) or C,W",
-                            presets=", ".join(CT_PRESETS)))
+    sp.add_argument(
+        "-f", "--format", action="append", choices=ALL_FORMATS, help=tr("output format, repeatable (default: auto)")
+    )
+    sp.add_argument(
+        "-w",
+        "--window",
+        help=tr("dicom (default), auto, full, a CT preset ({presets}) or C,W", presets=", ".join(CT_PRESETS)),
+    )
     g = sp.add_mutually_exclusive_group()
     g.add_argument("--invert", action="store_true", help=tr("force inverted grayscale"))
     g.add_argument("--no-invert", action="store_true", help=tr("ignore MONOCHROME1 inversion"))
     sp.add_argument("--scale", type=float, default=1.0, help=tr("resize factor (e.g. 4 for small NM images)"))
     sp.add_argument("--fps", type=float, help=tr("override frame rate for video output"))
-    sp.add_argument("-d", "--depth", choices=DEPTHS, default="8",
-                    help=tr("8: windowed 8-bit (default) · 16: windowed, 65536 levels · "
-                            "full: original values, lossless 16-bit + JSON mapping · float: 32-bit float TIFF"))
-    sp.add_argument("--video-codec", choices=("auto",) + VIDEO_CODECS, default="auto",
-                    help=tr("auto (default: h264 for 8-bit, h265 10-bit for depth 16, ffv1 for full) · "
-                            "h264 · h265 (10-bit MP4) · ffv1 (lossless MKV)"))
+    sp.add_argument(
+        "-d",
+        "--depth",
+        choices=DEPTHS,
+        default="8",
+        help=tr(
+            "8: windowed 8-bit (default) · 16: windowed, 65536 levels · "
+            "full: original values, lossless 16-bit + JSON mapping · float: 32-bit float TIFF"
+        ),
+    )
+    sp.add_argument(
+        "--video-codec",
+        choices=("auto",) + VIDEO_CODECS,
+        default="auto",
+        help=tr(
+            "auto (default: h264 for 8-bit, h265 10-bit for depth 16, ffv1 for full) · "
+            "h264 · h265 (10-bit MP4) · ffv1 (lossless MKV)"
+        ),
+    )
     sp.add_argument("--no-aspect", action="store_true", help=tr("do not correct non-square pixels"))
-    sp.add_argument("-p", "--plane", action="append", choices=PLANES,
-                    help=tr("reformat volumes (repeatable): acquired (default), axial, coronal, sagittal"))
-    sp.add_argument("--no-anonymize", action="store_true",
-                    help=tr("keep burned-in text in ultrasound images (default: masked)"))
+    sp.add_argument(
+        "-p",
+        "--plane",
+        action="append",
+        choices=PLANES,
+        help=tr("reformat volumes (repeatable): acquired (default), axial, coronal, sagittal"),
+    )
+    sp.add_argument(
+        "--no-anonymize", action="store_true", help=tr("keep burned-in text in ultrasound images (default: masked)")
+    )
     sp.add_argument("-v", "--verbose", action="store_true", help=tr("list skipped files"))
     sp.set_defaults(func=cmd_convert)
 
@@ -226,10 +296,16 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("anonymize", help=tr("write de-identified DICOM copies"))
     add_inputs(sp)
     sp.add_argument("-o", "--output", type=Path, required=True, help=tr("output folder"))
-    sp.add_argument("--salt", help=tr("secret used to remap UIDs; reuse it to keep UIDs consistent across runs "
-                                      "(default: random per run, or MEDCONV_SALT)"))
-    sp.add_argument("--keep-pixels", action="store_true",
-                    help=tr("do not remove burned-in text from ultrasound pixel data"))
+    sp.add_argument(
+        "--salt",
+        help=tr(
+            "secret used to remap UIDs; reuse it to keep UIDs consistent across runs "
+            "(default: random per run, or MEDCONV_SALT)"
+        ),
+    )
+    sp.add_argument(
+        "--keep-pixels", action="store_true", help=tr("do not remove burned-in text from ultrasound pixel data")
+    )
     sp.set_defaults(func=cmd_anonymize)
     sp = sub.add_parser("selftest", help=tr("check that every component of this installation works"))
     sp.add_argument("--gui", action="store_true", help=tr("also test the desktop player"))

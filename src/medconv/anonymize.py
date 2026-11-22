@@ -23,24 +23,62 @@ from pydicom.uid import MPEGTransferSyntaxes, generate_uid
 from .masking import apply_mask, ultrasound_regions
 
 REMOVE = [
-    "PatientID", "OtherPatientIDs", "OtherPatientIDsSequence", "OtherPatientNames",
-    "PatientBirthDate", "PatientBirthTime", "PatientAddress", "PatientTelephoneNumbers",
-    "PatientMotherBirthName", "MilitaryRank", "EthnicGroup", "PatientReligiousPreference",
-    "MedicalRecordLocator", "PatientInsurancePlanCodeSequence", "IssuerOfPatientID",
-    "AccessionNumber", "StudyID", "RequestAttributesSequence", "ReferencedPatientSequence",
-    "InstitutionName", "InstitutionAddress", "InstitutionalDepartmentName",
-    "StationName", "DeviceSerialNumber", "PlateID", "DetectorID",
-    "ReferringPhysicianAddress", "ReferringPhysicianTelephoneNumbers",
-    "RequestingService", "AdmissionID", "CurrentPatientLocation",
-    "PerformedProcedureStepID", "ScheduledProcedureStepID", "RequestedProcedureID",
-    "FillerOrderNumberImagingServiceRequest", "PlacerOrderNumberImagingServiceRequest",
-    "ImageComments", "AdditionalPatientHistory", "PatientComments",
-    "StudyComments", "AcquisitionComments", "TextComments",
-    "Occupation", "CountryOfResidence", "RegionOfResidence",
+    "PatientID",
+    "OtherPatientIDs",
+    "OtherPatientIDsSequence",
+    "OtherPatientNames",
+    "PatientBirthDate",
+    "PatientBirthTime",
+    "PatientAddress",
+    "PatientTelephoneNumbers",
+    "PatientMotherBirthName",
+    "MilitaryRank",
+    "EthnicGroup",
+    "PatientReligiousPreference",
+    "MedicalRecordLocator",
+    "PatientInsurancePlanCodeSequence",
+    "IssuerOfPatientID",
+    "AccessionNumber",
+    "StudyID",
+    "RequestAttributesSequence",
+    "ReferencedPatientSequence",
+    "InstitutionName",
+    "InstitutionAddress",
+    "InstitutionalDepartmentName",
+    "StationName",
+    "DeviceSerialNumber",
+    "PlateID",
+    "DetectorID",
+    "ReferringPhysicianAddress",
+    "ReferringPhysicianTelephoneNumbers",
+    "RequestingService",
+    "AdmissionID",
+    "CurrentPatientLocation",
+    "PerformedProcedureStepID",
+    "ScheduledProcedureStepID",
+    "RequestedProcedureID",
+    "FillerOrderNumberImagingServiceRequest",
+    "PlacerOrderNumberImagingServiceRequest",
+    "ImageComments",
+    "AdditionalPatientHistory",
+    "PatientComments",
+    "StudyComments",
+    "AcquisitionComments",
+    "TextComments",
+    "Occupation",
+    "CountryOfResidence",
+    "RegionOfResidence",
 ]
 
-_UID_KEEP = {"SOPClassUID", "TransferSyntaxUID", "MediaStorageSOPClassUID", "ReferencedSOPClassUID",
-             "ImplementationClassUID", "CodingSchemeUID", "ContextGroupExtensionCreatorUID"}
+_UID_KEEP = {
+    "SOPClassUID",
+    "TransferSyntaxUID",
+    "MediaStorageSOPClassUID",
+    "ReferencedSOPClassUID",
+    "ImplementationClassUID",
+    "CodingSchemeUID",
+    "ContextGroupExtensionCreatorUID",
+}
 
 
 def _remap_uid(uid: str, salt: str) -> str:
@@ -54,9 +92,7 @@ def anonymize_dataset(ds: Dataset, salt: str = "medconv", patient_label: str = "
             delattr(ds, kw)
 
     def scrub(dataset: Dataset, elem) -> None:
-        if elem.VR == "PN":
-            elem.value = ""
-        elif elem.VR in ("DA", "DT", "TM"):
+        if elem.VR == "PN" or elem.VR in ("DA", "DT", "TM"):
             elem.value = ""
         elif elem.VR == "UI" and elem.keyword not in _UID_KEEP and elem.value:
             if isinstance(elem.value, (list, pydicom.multival.MultiValue)):
@@ -77,11 +113,16 @@ def anonymize_dataset(ds: Dataset, salt: str = "medconv", patient_label: str = "
 
 
 _PALETTE_TAGS = (
-    "RedPaletteColorLookupTableDescriptor", "GreenPaletteColorLookupTableDescriptor",
-    "BluePaletteColorLookupTableDescriptor", "RedPaletteColorLookupTableData",
-    "GreenPaletteColorLookupTableData", "BluePaletteColorLookupTableData",
-    "SegmentedRedPaletteColorLookupTableData", "SegmentedGreenPaletteColorLookupTableData",
-    "SegmentedBluePaletteColorLookupTableData", "PaletteColorLookupTableUID",
+    "RedPaletteColorLookupTableDescriptor",
+    "GreenPaletteColorLookupTableDescriptor",
+    "BluePaletteColorLookupTableDescriptor",
+    "RedPaletteColorLookupTableData",
+    "GreenPaletteColorLookupTableData",
+    "BluePaletteColorLookupTableData",
+    "SegmentedRedPaletteColorLookupTableData",
+    "SegmentedGreenPaletteColorLookupTableData",
+    "SegmentedBluePaletteColorLookupTableData",
+    "PaletteColorLookupTableUID",
 )
 
 # anonymize_file() results

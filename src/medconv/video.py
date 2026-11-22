@@ -70,8 +70,16 @@ class VideoWriter:
     Frames: uint8 grey/RGB, or uint16 grey for h265/ffv1.
     """
 
-    def __init__(self, path: Path, width: int, height: int, fps: float, codec: str = "h264",
-                 sixteen_bit: bool = False, crf: int = 18):
+    def __init__(
+        self,
+        path: Path,
+        width: int,
+        height: int,
+        fps: float,
+        codec: str = "h264",
+        sixteen_bit: bool = False,
+        crf: int = 18,
+    ):
         if codec not in VIDEO_CODECS:
             raise ValueError(f"unknown video codec '{codec}'")
         if sixteen_bit and codec == "h264":
@@ -89,16 +97,35 @@ class VideoWriter:
             params += ["-crf", str(crf), "-movflags", "+faststart"]
         elif codec == "h265":
             vcodec, pix_out = "libx265", "yuv420p10le"
-            params += ["-crf", str(crf), "-tag:v", "hvc1", "-x265-params", "log-level=error",
-                       "-vf", "scale=out_range=full", "-color_range", "pc", "-movflags", "+faststart"]
+            params += [
+                "-crf",
+                str(crf),
+                "-tag:v",
+                "hvc1",
+                "-x265-params",
+                "log-level=error",
+                "-vf",
+                "scale=out_range=full",
+                "-color_range",
+                "pc",
+                "-movflags",
+                "+faststart",
+            ]
         else:
             vcodec = "ffv1"
             pix_out = "gray16le" if sixteen_bit else "rgb24"
             params += ["-level", "3", "-g", "1", "-slicecrc", "1"]
         self._gen = imageio_ffmpeg.write_frames(
-            str(path), (self.W, self.H), fps=fps, codec=vcodec,
-            pix_fmt_in="gray16le" if sixteen_bit else "rgb24", pix_fmt_out=pix_out,
-            macro_block_size=1, quality=None, output_params=params, ffmpeg_log_level="error",
+            str(path),
+            (self.W, self.H),
+            fps=fps,
+            codec=vcodec,
+            pix_fmt_in="gray16le" if sixteen_bit else "rgb24",
+            pix_fmt_out=pix_out,
+            macro_block_size=1,
+            quality=None,
+            output_params=params,
+            ffmpeg_log_level="error",
         )
         self._gen.send(None)
 
@@ -127,8 +154,9 @@ class Mp4Writer(VideoWriter):
 
 def read_gray16(path: Path) -> np.ndarray:
     """Decode a video as uint16 greyscale frames (used to verify lossless output)."""
-    reader = imageio_ffmpeg.read_frames(str(path), pix_fmt="gray16le", bits_per_pixel=16,
-                                        input_params=FFMPEG_INPUT_PARAMS)
+    reader = imageio_ffmpeg.read_frames(
+        str(path), pix_fmt="gray16le", bits_per_pixel=16, input_params=FFMPEG_INPUT_PARAMS
+    )
     meta = next(reader)
     w, h = meta["size"]
     try:
@@ -150,10 +178,27 @@ def write_mp4(frames: list[np.ndarray], path: Path, fps: float, crf: int = 18) -
 def transcode_to_mp4(src: Path, dst: Path, crf: int = 18) -> None:
     """Re-encode an extracted bitstream (MPEG-2/H.264/HEVC) to a standard MP4."""
     cmd = [
-        ffmpeg_exe(), "-y", "-loglevel", "error", *FFMPEG_INPUT_PARAMS, "-i", str(src),
-        "-map", "0:v:0", "-map_metadata", "-1",
-        "-c:v", "libx264", "-crf", str(crf), "-pix_fmt", "yuv420p",
-        "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
-        "-movflags", "+faststart", str(dst),
+        ffmpeg_exe(),
+        "-y",
+        "-loglevel",
+        "error",
+        *FFMPEG_INPUT_PARAMS,
+        "-i",
+        str(src),
+        "-map",
+        "0:v:0",
+        "-map_metadata",
+        "-1",
+        "-c:v",
+        "libx264",
+        "-crf",
+        str(crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-vf",
+        "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+        "-movflags",
+        "+faststart",
+        str(dst),
     ]
     subprocess.run(cmd, check=True, capture_output=True)

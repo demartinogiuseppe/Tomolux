@@ -10,9 +10,9 @@ import pytest
 from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.encaps import encapsulate
 from pydicom.uid import (
+    MPEG4HP41,
     CTImageStorage,
     ExplicitVRLittleEndian,
-    MPEG4HP41,
     UltrasoundMultiFrameImageStorage,
     VideoEndoscopicImageStorage,
     generate_uid,
@@ -97,9 +97,25 @@ def h264_dicom(tmp_path) -> Path:
     """Video Endoscopic image with an encapsulated H.264 bitstream (25 frames)."""
     raw = tmp_path / "clip.h264"
     subprocess.run(
-        [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-         "testsrc=size=160x120:rate=25:duration=1", "-c:v", "libx264",
-         "-pix_fmt", "yuv420p", "-profile:v", "high", "-f", "h264", str(raw)],
+        [
+            ffmpeg_exe(),
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=160x120:rate=25:duration=1",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-profile:v",
+            "high",
+            "-f",
+            "h264",
+            str(raw),
+        ],
         check=True,
     )
     ds = base_dataset(VideoEndoscopicImageStorage, "ES", ts=MPEG4HP41)

@@ -54,8 +54,9 @@ def region_mask(shape: tuple[int, int], regions: list[Region]) -> np.ndarray:
     return keep
 
 
-def apply_mask(pixels: np.ndarray, regions: list[Region], fill: float | int = 0,
-               multiframe: bool = False) -> np.ndarray:
+def apply_mask(
+    pixels: np.ndarray, regions: list[Region], fill: float | int = 0, multiframe: bool = False
+) -> np.ndarray:
     """Copy with everything outside ``regions`` set to ``fill``.
 
     ``pixels`` is one frame (H,W) / (H,W,C), or with ``multiframe`` a stack (N,H,W) / (N,H,W,C).

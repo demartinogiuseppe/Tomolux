@@ -29,7 +29,7 @@ gui = ["PySide6-Essentials>=6.6,!=6.12.0"]
 # GPL-3.0 decoder, only needed for 12-bit "JPEG Extended" DICOM (some older CT/NM).
 # Installing it makes any redistributed bundle subject to the GPL; fine for personal use.
 jpeg12 = ["pylibjpeg-libjpeg>=2.1"]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pip-audit>=2.7", "pyyaml>=6"]
 
 [project.scripts]
 medconv = "medconv.cli:main"
@@ -42,3 +42,25 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 medconv = ["locales/*.json"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["build", "dist"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+ignore = ["SIM105"]  # try/except/pass is clearer than contextlib.suppress here
+
+[tool.ruff.lint.per-file-ignores]
+"tools/locales_src.py" = ["E501"]  # one translation per line
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+files = ["src/medconv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
