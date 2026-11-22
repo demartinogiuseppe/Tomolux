@@ -172,7 +172,7 @@ jobs:
           # the "## [x.y.z]" section of the changelog, up to the next version heading
           awk -v v="${TAG#v}" '
             index($0, "## [" v "]") == 1 { on = 1; next }
-            on && /^## \[/ { exit }
+            on && index($0, "## [") == 1 { exit }
             on { print }' src/CHANGELOG.md > notes.md
           if ! grep -q '[^[:space:]]' notes.md; then
             echo "::error::CHANGELOG.md has no section for $TAG"; exit 1
