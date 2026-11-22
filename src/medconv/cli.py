@@ -198,6 +198,24 @@ def cmd_view(args) -> int:
     return gui_main(["medconv"] + [str(p) for p in args.inputs], language=args.lang)
 
 
+def cmd_tags(args) -> int:
+    from .tags import filter_rows, read_tags
+
+    try:
+        rows = read_tags(args.file, reveal=args.show_patient_data)
+    except Exception as exc:  # noqa: BLE001
+        print(tr("error: {label}: {message}", label=printable(args.file), message=printable(exc)), file=sys.stderr)
+        return 1
+    for r in filter_rows(rows, args.search or ""):
+        indent = "  " * r.depth
+        print(printable(f"{indent}{r.tag:<12} {r.vr:<3} {r.name[:40]:<40} {r.value}"))
+    if not args.show_patient_data:
+        print(
+            tr("(values that may identify a person are hidden; use --show-patient-data to see them)"), file=sys.stderr
+        )
+    return 0
+
+
 def cmd_selftest(args) -> int:
     from .selftest import run
 
@@ -341,6 +359,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--keep-pixels", action="store_true", help=tr("do not remove burned-in text from ultrasound pixel data")
     )
     sp.set_defaults(func=cmd_anonymize)
+    sp = sub.add_parser("tags", help=tr("list the DICOM tags of a file (patient data hidden)"))
+    sp.add_argument("file", type=Path, help=tr("DICOM file"))
+    sp.add_argument("-s", "--search", help=tr("only tags whose name, number or value contain this text"))
+    sp.add_argument(
+        "--show-patient-data", action="store_true", help=tr("also show names, dates, IDs and other identifying values")
+    )
+    sp.set_defaults(func=cmd_tags)
+
     sp = sub.add_parser("selftest", help=tr("check that every component of this installation works"))
     sp.add_argument("--gui", action="store_true", help=tr("also test the desktop player"))
     sp.set_defaults(func=cmd_selftest)

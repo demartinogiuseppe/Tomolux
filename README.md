@@ -194,6 +194,14 @@ image is, and everything outside them is blacked out. No OCR is involved.
   - **Command line**: `--mask x0,y0,x1,y1` (pixels, repeatable). It works with `convert`,
     and with `anonymize`, where the rectangles are also written into the DICOM pixel data.
 
+### DICOM tags
+
+- **Player**: *DICOM tags* (Ctrl+T). **Command line**: `medconv tags file.dcm [-s text]`.
+- Every tag is listed, sequences included, and the list can be searched.
+- Values that may identify a person are hidden by default: names, dates and times, IDs,
+  institution/device/AE titles, free-text descriptions and comments, instance UIDs and all
+  private tags. *Show patient data* (after a confirmation) or `--show-patient-data` reveals them.
+
 ### Languages
 
 English by default. Italian, French, German and Spanish are also available:

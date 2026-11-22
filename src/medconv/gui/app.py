@@ -57,6 +57,7 @@ from ..reformat import available_planes, reformat
 from ..render import CT_PRESETS, render_frame, resolve_window, to_pil
 from ..security import safe_name
 from .settings import Settings, SettingsDialog, apply_language, load_settings, save_settings
+from .tagbrowser import TagBrowser
 from .transport import PREVIEW_SIZE, TransportBar
 
 WINDOW_CHOICES = ["dicom", "auto", "full", *CT_PRESETS]
@@ -503,6 +504,7 @@ class MainWindow(QMainWindow):
         act(tr("Fit"), QStyle.StandardPixmap.SP_TitleBarMaxButton, self.view.fit, "F")
         tb.addSeparator()
         # manual masks: draw rectangles over burned-in text
+        self.tags_act = act(tr("DICOM tags"), QStyle.StandardPixmap.SP_FileDialogContentsView, self.show_tags, "Ctrl+T")
         self.mask_act = QAction(st.standardIcon(QStyle.StandardPixmap.SP_DialogNoButton), tr("Mask area"), self)
         self.mask_act.setCheckable(True)
         self.mask_act.setShortcut(QKeySequence("M"))
@@ -623,6 +625,7 @@ class MainWindow(QMainWindow):
             self.invert_cb,
             self.export_act,
             self.mask_act,
+            self.tags_act,
             self.snap_act,
         ):
             wdg.setEnabled(on)
@@ -998,6 +1001,22 @@ class MainWindow(QMainWindow):
             unit = " HU" if s.modality == "CT" else ""
             text = tr("value {v}", v=f"{float(v):g}{unit}")
         self.value_label.setText(f"x {c}  y {r}  ·  {text}")
+
+    # ----------------------------------------------------------------- DICOM tags
+
+    def show_tags(self) -> TagBrowser | None:
+        if self.current_idx < 0 or not self.series:
+            return None
+        s = self.series[self.current_idx]
+        files = [f for f in s.source_files if f.suffix.lower() not in (".nii", ".gz", ".nrrd", ".mha", ".mhd")]
+        if not files or s.info.get("format") not in (None, "DICOM"):
+            _message(self, QMessageBox.Icon.Information, tr("Tags are available for DICOM files only."))
+            return None
+        start = self.state.frame if len(files) == s.num_frames and self.state.plane == "acquired" else 0
+        dlg = TagBrowser(self, files, start)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dlg.show()
+        return dlg
 
     # ----------------------------------------------------------------- manual masks
 
