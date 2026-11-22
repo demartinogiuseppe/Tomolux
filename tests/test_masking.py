@@ -101,8 +101,8 @@ def test_anonymize_masks_pixel_data(us_with_text, tmp_path):
     assert arr.shape == (6, 60, 80, 3)
     assert arr[:, 0:8].max() == 0 and arr[:, 55:60, 0:20].max() == 0
     assert (arr[:, 12:52, 10:70] == 100).all()
-    assert "burned-in text areas" in ds.DeidentificationMethod
-    assert str(ds.PatientName) == "ANONYMOUS"
+    assert "burned-in text blacked out" in ds.DeidentificationMethod
+    assert str(ds.PatientName).startswith("ANON-")  # per-patient pseudonym by default
     # --keep-pixels leaves the image alone and reports it
     assert anonymize_file(us_with_text, tmp_path / "b.dcm", mask_pixels=False) == UNMASKED
     assert pydicom.dcmread(tmp_path / "b.dcm").pixel_array[:, 0:8].max() == 250

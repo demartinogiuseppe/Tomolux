@@ -49,6 +49,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
+from ..anonymize import anonymize_files
 from ..colormaps import COLORMAPS
 from ..export import DEFAULT_FPS, ViewOptions, export_series, plan_export
 from ..i18n import N_, tr
@@ -58,6 +59,7 @@ from ..model import Series
 from ..reformat import available_planes, reformat
 from ..render import CT_PRESETS, Slab, render_frame, resolve_window, to_pil
 from ..security import safe_name
+from .anonymize_dialog import AnonymizeDialog
 from .layouts import LAYOUTS, LayoutController
 from .settings import Settings, SettingsDialog, apply_language, load_settings, save_settings
 from .tagbrowser import TagBrowser
@@ -557,6 +559,7 @@ class MainWindow(QMainWindow):
         act(tr("Open folder"), QStyle.StandardPixmap.SP_DirOpenIcon, self.open_folder, "Ctrl+Shift+O")
         tb.addSeparator()
         self.export_act = act(tr("Export…"), QStyle.StandardPixmap.SP_DialogSaveButton, self.export_dialog, "Ctrl+E")
+        self.anon_act = act(tr("Anonymize…"), QStyle.StandardPixmap.SP_DialogResetButton, self.anonymize_dialog)
         self.snap_act = act(tr("Save frame"), QStyle.StandardPixmap.SP_FileIcon, self.save_frame, "Ctrl+S")
         tb.addSeparator()
         act(tr("Fit"), QStyle.StandardPixmap.SP_TitleBarMaxButton, self.view.fit, "F")
@@ -721,6 +724,7 @@ class MainWindow(QMainWindow):
             self.export_act,
             self.mask_act,
             self.tags_act,
+            self.anon_act,
             self.layout_combo,
             self.snap_act,
         ):
@@ -1169,6 +1173,67 @@ class MainWindow(QMainWindow):
         dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dlg.show()
         return dlg
+
+    # ----------------------------------------------------------------- DICOM anonymization
+
+    def anonymize_dialog(self) -> None:
+        if not self.series:
+            return
+        dlg = AnonymizeDialog(self, str(Path(self._last_dir) / "medconv_anonymized"), len(self.series))
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        chosen = [self.series[self.current_idx]] if dlg.scope_current.isChecked() else list(self.series)
+        self.run_anonymize(
+            chosen, dlg.output(), dlg.secret(), dlg.options(), dlg.pixels.isChecked(), dlg.deface.isChecked()
+        )
+
+    def run_anonymize(
+        self, chosen: list[Series], out: Path, salt: str, options, pixels: bool, deface: bool, wait: bool = False
+    ) -> None:
+        files: list[Path] = []
+        masks: dict[Path, list] = {}
+        for s in chosen:
+            if s.info.get("format") not in (None, "DICOM"):
+                continue
+            for f in s.source_files:
+                files.append(f)
+                if s.hide_regions:
+                    masks[f] = list(s.hide_regions)
+        if not files:
+            _message(self, QMessageBox.Icon.Information, tr("Tags are available for DICOM files only."))
+            return
+
+        def work(report):
+            return anonymize_files(
+                files,
+                out,
+                salt,
+                options,
+                mask_pixels=pixels,
+                deface_volumes=deface,
+                progress=report,
+                per_file_masks=masks,
+            )
+
+        def done(results) -> None:
+            self.last_anonymized = results
+            errors = sum(r.status == "error" for r in results)
+            unmasked = sum(r.status == "unmasked" for r in results)
+            lines = [tr("{n} file(s) written to {path}", n=len(results) - errors, path=out)]
+            if any(r.defaced for r in results):
+                lines.append(
+                    tr("{n} file(s) defaced (experimental: check them visually)", n=sum(r.defaced for r in results))
+                )
+            if unmasked:
+                lines.append(tr("{n} file(s) may still contain burned-in text; check them before sharing", n=unmasked))
+            if errors:
+                lines.append(tr("{n} file(s) could not be anonymized (see the log)", n=errors))
+            _message(self, QMessageBox.Icon.Information, "\n".join(lines))
+
+        task = self.run_task(work, done, tr("Anonymizing…"), with_progress=True)
+        if wait:
+            task.wait()
+            QApplication.processEvents()
 
     # ----------------------------------------------------------------- manual masks
 

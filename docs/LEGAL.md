@@ -39,6 +39,16 @@ Medical images are **health data**, a special category under GDPR Art. 9.
 | Patients' exams handled as a professional (clinician, researcher, student) | **Yes** | Need a lawful basis (Art. 6 + Art. 9(2)), security (Art. 32), your organisation's rules |
 | Sharing exported images (publication, teaching, chat apps) | **Yes**, unless truly anonymous | See below |
 
+### Anonymization options
+
+- **Pseudonyms, shifted dates and a shared secret** are pseudonymisation. Whoever holds the
+  secret and the originals can re-link the data. Keep the secret apart from the shared
+  files, or use a random one per run.
+- **Defacing is experimental.** It reduces, but does not remove, the risk that a head
+  CT/MR is recognisable from a 3D reconstruction. Check every defaced volume visually.
+- **The audit log** contains no personal data and no input paths, so it can be stored with
+  the anonymized files.
+
 ### Anonymous vs pseudonymous
 - `medconv anonymize` removes or blanks names, IDs, dates, institution data and private
   tags, and remaps UIDs with a salted hash. That is **pseudonymisation**: whoever holds the

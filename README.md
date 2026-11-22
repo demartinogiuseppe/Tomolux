@@ -112,8 +112,10 @@ medconv convert exam/ -o out/ -w 40,400          # center,width
 medconv convert scinti.dcm -o out/ --scale 4     # enlarge small NM matrices
 
 # De-identified (pseudonymised) DICOM copies; ultrasound burned-in text removed from the pixels
-medconv anonymize exam/ -o anon/                     # random salt per run
-medconv anonymize exam/ -o anon/ --salt my-secret    # same UIDs mapping across runs
+medconv anonymize exam/ -o anon/                     # random secret per run
+medconv anonymize exam/ -o anon/ --salt my-secret    # same codes, UIDs and date shifts across runs
+medconv anonymize exam/ -o anon/ --dates shift --keep-characteristics   # research datasets
+medconv anonymize head_ct/ -o anon/ --deface         # experimental face removal
 ```
 
 ### Bit depth (`-d`)
@@ -147,6 +149,24 @@ Video codecs (`--video-codec`):
 - `ffv1`: lossless 16-bit MKV; plays in VLC/ffmpeg and is meant for archiving and analysis.
 
 `auto` picks the right one for the depth.
+
+### DICOM anonymization
+
+`medconv anonymize`, or *Anonymize…* in the player, writes de-identified copies; the
+originals are never changed. The defaults follow the DICOM PS3.15 Basic Profile:
+- removes names, IDs, institution and device data, private tags and free-text descriptions;
+  remaps UIDs; blacks out burned-in text (Ultrasound Regions and manual masks);
+- **Pseudonyms**: each patient gets a code (`ANON-3F9A2C1B`) derived from the secret, so
+  patients stay distinguishable in a batch. `--no-pseudonym` uses `ANONYMOUS` for everyone.
+- **Dates** (`--dates`): `remove` (default); `shift`, by a secret offset of 1–10 years per
+  patient, which keeps the intervals between exams; or `keep`.
+- `--keep-descriptions` and `--keep-characteristics` (age, sex, size, weight) retain those data.
+- An **`anonymization_log.csv`** lists every output with modality, SOP class, burned-in text
+  status, defacing and a hash of the input file. It contains no names and no input paths.
+- **`--deface` (experimental)**: removes the face from axial head CT/MR volumes with a
+  geometric cut in front of and below the eyes. It is a heuristic and not a validated
+  defacing tool: check the result visually, for example on a contact sheet. In
+  `convert`, it is applied before any coronal/sagittal reformat.
 
 ### Colour maps, projections, overlays
 

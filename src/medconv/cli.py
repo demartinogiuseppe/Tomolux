@@ -9,6 +9,7 @@ import warnings
 from pathlib import Path
 
 from . import __version__
+from .anonymize import DATE_MODES
 from .colormaps import COLORMAPS
 from .export import ALL_FORMATS, DEPTHS, ViewOptions, export_series
 from .i18n import LANGUAGES, N_, env_language, set_language, tr
@@ -119,6 +120,18 @@ def cmd_convert(args) -> int:
     manual = list(args.mask or [])
     failures = 0
     unmasked: list[str] = []
+    if args.deface:  # before reformatting, so that coronal/sagittal views are defaced too
+        from .deface import DefaceError, deface
+
+        defaced = []
+        for s in series:
+            if s.modality in ("CT", "MR") and s.kind == "volume":
+                try:
+                    s = deface(s)
+                except DefaceError as exc:
+                    print(tr("warning: {label}: cannot deface ({reason})", label=s.label, reason=exc), file=sys.stderr)
+            defaced.append(s)
+        series = defaced
     jobs = []
     for s in series:
         for plane in args.plane or ["acquired"]:
@@ -236,7 +249,7 @@ def cmd_selftest(args) -> int:
 def cmd_anonymize(args) -> int:
     import secrets
 
-    from .anonymize import MASKED, UNMASKED, anonymize_file
+    from .anonymize import LOG_NAME, MASKED, UNMASKED, AnonymizeOptions, anonymize_files
     from .dicom import is_dicom
 
     files = [f for f in collect_files(args.inputs, not args.no_recursive) if is_dicom(f)]
@@ -245,22 +258,35 @@ def cmd_anonymize(args) -> int:
         return 1
     # random by default; MEDCONV_SALT avoids exposing the secret in shell history / process list
     salt = args.salt or os.environ.get("MEDCONV_SALT") or secrets.token_hex(16)
-    masked = unmasked = errors = 0
-    for n, src in enumerate(files, 1):
-        dst = args.output / f"IM{n:05d}.dcm"
-        try:
-            status = anonymize_file(
-                src, dst, salt=salt, mask_pixels=not args.keep_pixels, extra_masks=list(args.mask or [])
-            )
-        except Exception as exc:  # noqa: BLE001
-            errors += 1
-            print(tr("error: {label}: {message}", label=printable(src), message=printable(exc)), file=sys.stderr)
-            continue
-        masked += status == MASKED
-        unmasked += status == UNMASKED
-    print(tr("{n} file(s) written to {path}", n=len(files) - errors, path=args.output))
+    options = AnonymizeOptions(
+        dates=args.dates,
+        keep_descriptions=args.keep_descriptions,
+        keep_characteristics=args.keep_characteristics,
+        pseudonym=not args.no_pseudonym,
+    )
+    results = anonymize_files(
+        files,
+        args.output,
+        salt,
+        options,
+        mask_pixels=not args.keep_pixels,
+        extra_masks=list(args.mask or []),
+        deface_volumes=args.deface,
+        write_log=not args.no_log,
+    )
+    errors = [r for r in results if r.status == "error"]
+    for r in errors:
+        print(tr("error: {label}: {message}", label=r.output.name, message=r.error), file=sys.stderr)
+    masked = sum(r.status == MASKED for r in results)
+    unmasked = sum(r.status == UNMASKED for r in results)
+    defaced = sum(r.defaced for r in results)
+    print(tr("{n} file(s) written to {path}", n=len(results) - len(errors), path=args.output))
     if masked:
         print(tr("{n} ultrasound file(s): burned-in text removed from the pixels", n=masked))
+    if defaced:
+        print(tr("{n} file(s) defaced (experimental: check them visually)", n=defaced))
+    elif args.deface:
+        print(tr("note: no axial CT/MR head volume could be defaced"), file=sys.stderr)
     if unmasked:
         print(
             tr(
@@ -270,6 +296,8 @@ def cmd_anonymize(args) -> int:
             ),
             file=sys.stderr,
         )
+    if not args.no_log:
+        print(tr("log: {path}", path=args.output / LOG_NAME))
     return 1 if errors else 0
 
 
@@ -361,6 +389,11 @@ def build_parser() -> argparse.ArgumentParser:
         help=tr("frames on a contact sheet (formats 'sheet' and 'pdf'); default 30"),
     )
     sp.add_argument(
+        "--deface",
+        action="store_true",
+        help=tr("remove the face from axial CT/MR head volumes (experimental; check the result)"),
+    )
+    sp.add_argument(
         "--no-anonymize", action="store_true", help=tr("keep burned-in text in ultrasound images (default: masked)")
     )
     sp.add_argument("-v", "--verbose", action="store_true", help=tr("list skipped files"))
@@ -390,6 +423,27 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument(
         "--keep-pixels", action="store_true", help=tr("do not remove burned-in text from ultrasound pixel data")
     )
+    sp.add_argument(
+        "--dates",
+        choices=DATE_MODES,
+        default="remove",
+        help=tr("remove dates (default), shift them by a secret per-patient offset keeping intervals, or keep them"),
+    )
+    sp.add_argument(
+        "--keep-descriptions",
+        action="store_true",
+        help=tr("keep study/series descriptions and protocol names (free text)"),
+    )
+    sp.add_argument("--keep-characteristics", action="store_true", help=tr("keep patient age, sex, size and weight"))
+    sp.add_argument(
+        "--no-pseudonym", action="store_true", help=tr("use ANONYMOUS for every patient instead of a per-patient code")
+    )
+    sp.add_argument(
+        "--deface",
+        action="store_true",
+        help=tr("remove the face from axial CT/MR head volumes (experimental; check the result)"),
+    )
+    sp.add_argument("--no-log", action="store_true", help=tr("do not write anonymization_log.csv"))
     sp.set_defaults(func=cmd_anonymize)
     sp = sub.add_parser("tags", help=tr("list the DICOM tags of a file (patient data hidden)"))
     sp.add_argument("file", type=Path, help=tr("DICOM file"))
