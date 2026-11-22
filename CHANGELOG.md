@@ -1,0 +1,63 @@
+# Changelog
+
+All notable changes to medconv. The format follows [Keep a Changelog](https://keepachangelog.com/)
+and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- **Player layouts**: side-by-side comparison of two series with linked scrolling, and a
+  three-plane MPR view (axial, coronal, sagittal) with a linked crosshair (Ctrl+1/2/3).
+- **DICOM tag browser** (Ctrl+T, `medconv tags`): every attribute of the current file,
+  with identifying values (names, dates, IDs, UIDs, private tags) hidden by default.
+- **Manual masks** for burned-in text: draw rectangles in the player (M) or pass
+  `--mask x,y,w,h`; applied to exports and written into the pixels when anonymizing.
+- **Export annotations**: scale bar and orientation letters (`--annotate`).
+- **Contact sheets** as PNG or a multi-page PDF (`sheet`, `pdf` formats).
+- **Colour maps** (hot, hot iron, viridis, rainbow), **thick-slab projections**
+  (MIP, MinIP, average; `--slab mip:10`, `mip:all`) and **DICOM overlay planes** (60xx).
+- **DICOM export** as Secondary Capture: single and multi-frame, grayscale 8/16-bit with
+  rescale to the original values, true colour, RLE compression (`dcm` format).
+- **Advanced anonymization**: date removal or a consistent per-patient shift, option to keep
+  descriptions or patient characteristics, stable pseudonyms, a PHI-free CSV audit log,
+  and experimental geometric **defacing** of head CT/MR volumes (`--deface`).
+- **Export profiles**: built-in (teaching, slides, contact-sheet, archive, analysis, pacs)
+  and user-defined (`medconv profiles`, `--profile`, "Save as profile…" in the player).
+- **Watch folder** (`medconv watch IN OUT --profile NAME`): new exams are converted
+  automatically once they have finished copying.
+- **Fuzzing** of the file readers (`tools/fuzz.py`), a short run in the test suite and a
+  weekly 40-minute run in CI.
+- **Code quality**: ruff, mypy and pip-audit in CI, Dependabot, SBOM in app builds.
+
+### Fixed
+- Malformed JPEG-LS / JPEG 2000 data could make the GDCM decoder abort the whole process
+  (found by fuzzing). GDCM now runs in a separate worker process; a crash there rejects
+  the file with an error and the application keeps running.
+- Defacing now runs before reformatting, so coronal and sagittal exports are defaced too.
+
+## [0.1.0] - 2026-11-22
+
+First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and Linux (x64).
+
+### Added
+- Readers: DICOM (uncompressed, RLE, JPEG baseline/lossless/extended, JPEG-LS, JPEG 2000,
+  encapsulated MPEG-2/H.264/H.265 video, multi-frame, DICOMDIR, palette colour, YBR),
+  NIfTI, Analyze, MGH, NRRD, MetaImage, Interfile and plain video files.
+- Writers: PNG, JPEG, TIFF, MP4 (H.264, H.265 10-bit), MKV (FFV1 16-bit lossless), GIF,
+  with a JSON sidecar for the value encoding.
+- Bit depth: 8-bit windowed, 16-bit windowed, lossless full range (16-bit + slope/intercept)
+  and 32-bit float TIFF.
+- Windowing (DICOM VOI, auto, CT presets), MONOCHROME1, Hounsfield units, pixel aspect
+  correction, radiological orientation and MPR reformats of volumes.
+- Desktop player (PySide6): study/series tree, transport bar with play, pause, stop,
+  rewind and a scrub slider with hover preview, window/level by mouse, export dialog.
+- Ultrasound burned-in text masking through the DICOM Ultrasound Regions; anonymization
+  on by default; a setting to show or hide the masked text.
+- Interface in English (default), Italian, French, German and Spanish.
+- Large exams: lazy slice loading with an LRU cache and progress reporting.
+- Security hardening against malicious files (path traversal, data-file references,
+  ffmpeg input whitelists, memory caps, terminal escapes).
+- `medconv selftest` / `medconv-view --self-test`.
+
+[Unreleased]: https://github.com/demartinogiuseppe/medconv/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/demartinogiuseppe/medconv/releases/tag/v0.1.0

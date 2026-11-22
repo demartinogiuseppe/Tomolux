@@ -78,6 +78,22 @@ def _decoders(_tmp: Path) -> str:
     return "pylibjpeg, gdcm, pyjpegls available · " + note
 
 
+def _isolated_decoder(_tmp: Path) -> str:
+    """The worker process that runs GDCM must start, also inside the standalone app."""
+    from pydicom import uid
+
+    from .decoders import _isolated, run_isolated
+
+    if run_isolated(abs, -1) != 1:
+        raise AssertionError("worker process returned a wrong result")
+    arr = _image()
+    ds = _dicom(arr)
+    ds.compress(uid.JPEGLSLossless)
+    if not np.array_equal(_isolated(ds, "gdcm"), arr):
+        raise AssertionError("GDCM in the worker process decoded wrong pixels")
+    return "GDCM runs in a separate process"
+
+
 def _jpeg_baseline(tmp: Path) -> str:
     import io
 
@@ -181,6 +197,7 @@ CHECKS: list[Check] = [
     ("JPEG-LS", lambda t: _roundtrip(t, "JPEGLSLossless")),
     ("JPEG 2000", lambda t: _roundtrip(t, "JPEG2000Lossless")),
     ("JPEG baseline", _jpeg_baseline),
+    ("isolated decoder", _isolated_decoder),
     ("video (ffmpeg)", _video),
     ("NIfTI / NRRD", _volumes),
     ("translations", _locales),

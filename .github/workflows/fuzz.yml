@@ -1,0 +1,39 @@
+name: fuzz
+
+# Longer mutation fuzzing of the file readers (tools/fuzz.py). Weekly and on demand;
+# the pull-request test suite runs a short, fixed-seed version (tests/test_fuzz.py).
+on:
+  schedule:
+    - cron: "17 3 * * 0"
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Fuzzing time in minutes
+        default: "40"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: python -m pip install -e ".[jpeg12]"
+      - name: Fuzz
+        env:
+          MINUTES: ${{ github.event.inputs.minutes || '40' }}
+        run: python tools/fuzz.py --minutes "$MINUTES" --batch 80 --crashes fuzz-crashes
+      - name: Keep crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-crashes
+          path: fuzz-crashes/
+          retention-days: 30

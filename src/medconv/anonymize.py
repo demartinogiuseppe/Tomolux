@@ -23,6 +23,7 @@ from pydicom.dataset import Dataset
 from pydicom.pixels import apply_color_lut
 from pydicom.uid import MPEGTransferSyntaxes, generate_uid
 
+from .decoders import pixel_array
 from .masking import Region, mask_pixels, normalize_rect, ultrasound_regions
 
 REMOVE = [
@@ -243,7 +244,7 @@ def mask_pixel_data(ds: Dataset, extra: list[Region] | None = None) -> tuple[boo
     ts = getattr(getattr(ds, "file_meta", None), "TransferSyntaxUID", None)
     if ts in MPEGTransferSyntaxes:
         return False, "pixel masking of encapsulated video is not supported"
-    arr = ds.pixel_array  # YBR is converted to RGB
+    arr = pixel_array(ds)  # YBR is converted to RGB
     photometric = str(ds.get("PhotometricInterpretation", "MONOCHROME2"))
     bits = int(ds.get("BitsStored", 8) or 8)
     if photometric == "PALETTE COLOR":
@@ -265,7 +266,7 @@ def mask_pixel_data(ds: Dataset, extra: list[Region] | None = None) -> tuple[boo
 
 def apply_pixel_mask(ds: Dataset, mask: np.ndarray) -> None:
     """Set the voxels where ``mask`` is True to the darkest stored value (e.g. air), in place."""
-    arr = ds.pixel_array
+    arr = pixel_array(ds)
     nframes = int(ds.get("NumberOfFrames", 1) or 1)
     if arr.ndim == 2 and mask.ndim == 3 and mask.shape[0] == 1:
         mask = mask[0]

@@ -1,0 +1,221 @@
+# medconv user manual
+
+medconv opens medical images and videos (DICOM, NIfTI, NRRD, Interfile, video files)
+and converts them to ordinary images, videos, PDF sheets or DICOM copies. It is meant for
+teaching, presentations, research and personal archives. **It is not a medical device
+and must not be used for diagnosis.**
+
+This manual is organised by task. The full reference of options is in the
+[README](../../README.md); every command also has `--help`.
+
+Contents:
+1. [Getting started](#1-getting-started)
+2. [Opening an exam](#2-opening-an-exam)
+3. [Looking at images](#3-looking-at-images)
+4. [Sharing images safely](#4-sharing-images-safely)
+5. [Exporting for slides, teaching and papers](#5-exporting-for-slides-teaching-and-papers)
+6. [Exporting for analysis and archiving](#6-exporting-for-analysis-and-archiving)
+7. [Anonymized DICOM copies](#7-anonymized-dicom-copies)
+8. [Automating: profiles and watch folder](#8-automating-profiles-and-watch-folder)
+9. [Troubleshooting](#9-troubleshooting)
+
+---
+
+## 1. Getting started
+
+**Standalone app.** Download the archive for your system from the Releases page, unpack
+it and start `medconv-view` (the player) or use `medconv` (the command line) from the
+same folder. Nothing else needs to be installed. On first start:
+
+- **Windows**: SmartScreen may warn about an unknown publisher: *More info → Run anyway*.
+- **macOS**: right-click the app → *Open*, the first time only.
+
+**Check the installation** at any time with `medconv selftest`: it tests every decoder,
+the video encoder, the translations and the player, and prints `all checks passed`.
+
+**Language.** English is the default. *Settings → Language* in the player, or `--lang it`
+on the command line (also `MEDCONV_LANG`). Italian, French, German and Spanish are available.
+
+## 2. Opening an exam
+
+- **Player**: *Open files* / *Open folder* on the toolbar, or drag files and folders onto
+  the window.
+- **Command line**: `medconv info /path/to/exam` lists what is inside without converting.
+
+What medconv recognises:
+
+| You have | What happens |
+|---|---|
+| An exam **CD/DVD** with `DICOMDIR` | only the images it lists are read; viewer programs on the disc are ignored |
+| A folder of **DICOM slices** (CT, MR) | slices are grouped in series and sorted by position |
+| An **ultrasound** or **angiography** cine loop | shown as a playable clip with its frame rate |
+| A DICOM with **embedded video** (MPEG-2, H.264, HEVC) | played and converted without re-reading the whole file |
+| **NIfTI / Analyze / MGH / NRRD / MetaImage** | shown in radiological orientation |
+| **Interfile** (nuclear medicine) | header and data file must be in the same folder |
+| An ordinary **video** (endoscopy, MP4, AVI, …) | streamed |
+
+Several exams in one folder appear in the series tree as *Study 1*, *Study 2*, …;
+no patient name is shown.
+
+Big series (more than 256 MB) open immediately and decode slices only when needed.
+
+## 3. Looking at images
+
+| Action | Mouse / key |
+|---|---|
+| Next / previous frame | wheel, ← → |
+| Ten frames | Shift+← →, PgUp / PgDn |
+| Play / pause | Space (J / K / L: backwards / pause / forwards) |
+| Zoom / pan / fit | Ctrl+wheel / left drag / double click or F |
+| Window / level | right drag; presets in the side panel |
+| Invert / reset | I / R |
+| Pixel value (HU for CT) | status bar, under the cursor |
+
+The **playback bar** has first/last, step, play backwards, loop, speed (0.25×–4×) and a
+scrub slider: hover over it to preview a frame.
+
+**Volumes** (CT, MR): choose *axial*, *coronal* or *sagittal* under *Plane*.
+**Layouts** (Ctrl+1/2/3):
+- *single*;
+- *compare*: put a prior exam next to the current one; scrolling is synchronised;
+- *MPR*: three planes with a linked crosshair; click any view to move the others.
+
+**Display options** in the side panel: colour map (for NM/PET), thick-slab projection
+(MIP for vessels, MinIP for airways, average), and DICOM overlays (off by default because
+they can contain text).
+
+**Tags**: *DICOM tags* (Ctrl+T) lists every attribute. Names, dates, IDs and private tags
+are hidden until you choose *Show patient data*.
+
+## 4. Sharing images safely
+
+Medical images carry personal data in two places: in the **file metadata** (name,
+birth date, IDs, hospital) and sometimes **in the pixels** (text printed by the scanner,
+typical in ultrasound, endoscopy and screenshots). medconv handles both, but **you are
+responsible for checking the result before sharing.**
+
+What medconv does by default:
+- PNG, JPEG, TIFF, MP4, GIF and PDF exports contain **no DICOM metadata**; file names are
+  `<Modality>_S<series>_<hash>`.
+- *Anonymize* is **on** by default (*Settings*).
+- **Ultrasound**: when the file records its image regions (most modern scanners), the text
+  outside the image is blacked out, on screen and in every export.
+
+What you must check:
+1. After opening, the status bar says how many series may contain burned-in text that
+   cannot be hidden automatically (no regions, screenshots, plain videos); for the current
+   series, the info panel shows it under *Burned-in text*.
+2. For those, press **M** (*Mask area*) and drag a rectangle over the text. The mask applies
+   to every frame. *Apply these masks to all series of the same size* (button menu) reuses
+   them for the whole exam.
+   On the command line: `--mask x0,y0,x1,y1`.
+3. Text **inside** the image (measurements, labels typed by the operator) is kept: mask it
+   too if it identifies someone.
+4. Open the exported files and look at them before sending.
+
+Legally, anonymized exports are usually **pseudonymised** data (GDPR): treat them as
+personal data unless you are sure nobody can identify the patient. See
+[LEGAL.md](../LEGAL.md).
+
+## 5. Exporting for slides, teaching and papers
+
+**Player**: *Export…* exports the current series as you see it (window, plane,
+projection, colour map, masks) or all series. **Save frame** saves just the visible image.
+
+Good choices:
+
+| Goal | Choice |
+|---|---|
+| A slide | profile **slides** (PNG, 2× size, scale bar and orientation letters) |
+| A teaching case | profile **teaching** (PNG + MP4, annotated) |
+| An overview of a whole series | profile **contact-sheet** (one PNG page + a PDF) |
+| A clip for PowerPoint/Keynote | MP4, codec `h264` |
+| A figure with smooth gradients | PNG, depth `16` |
+
+Command line examples:
+
+```bash
+medconv convert exam/ -o out/ --profile slides
+medconv convert ct/ -o out/ -f mp4 -w lung -p coronal
+medconv convert echo.dcm -o out/ -f mp4 -f gif
+medconv convert ct/ -o out/ -f png --slab mip:15 --annotate
+```
+
+**Scale bar and orientation letters** (`--annotate`) are computed from the DICOM
+geometry: R/L, A/P, S/I, oblique planes included; for ultrasound, from the probe
+calibration. When the geometry is missing they are left out rather than guessed.
+
+## 6. Exporting for analysis and archiving
+
+8-bit images keep only the window you see. To keep the original values:
+
+| Depth | Keeps | Formats |
+|---|---|---|
+| `full` | every original value, losslessly (e.g. all HU) | 16-bit PNG/TIFF, MKV (FFV1) |
+| `float` | fractional values (PET SUV, dose maps) | 32-bit TIFF |
+
+Profiles **archive** (`full`) and **analysis** (`float`, no resampling) set this up.
+A `<series>.json` file next to the images says how to recover the real value
+(`value = pixel × slope + intercept`), the units, pixel spacing and frame rate. ImageJ/Fiji,
+Python and MATLAB read these files directly.
+
+For a PACS or another DICOM viewer, the **pacs** profile writes **DICOM Secondary
+Capture** files (format `dcm`), anonymous by default.
+
+## 7. Anonymized DICOM copies
+
+To give DICOM files to someone else (a colleague, a research project):
+
+- **Player**: *Anonymize…*; **command line**: `medconv anonymize exam/ -o anon/`.
+- The originals are never modified.
+- Names, IDs, institution and device data, descriptions and private tags are removed;
+  UIDs are replaced; burned-in ultrasound text and your manual masks are blacked out in
+  the pixel data.
+- Each patient gets a pseudonym such as `ANON-3F9A2C1B`.
+- **Dates**: removed by default. `--dates shift` moves all dates of a patient by the same
+  secret offset (1–10 years), so the time between exams is preserved: useful for
+  follow-up studies.
+- **Same codes across runs**: pass the same secret each time, with `--salt` or, better, the
+  `MEDCONV_SALT` environment variable. Keep the secret private: with it, pseudonyms can be
+  linked back to the original patient IDs.
+- `anonymization_log.csv` documents what was done to each file (no names, no paths).
+- **Head CT/MR**: a 3D rendering can show the face. `--deface` (experimental) removes the
+  face region of axial head volumes. Always check the result, for example with a contact
+  sheet.
+
+## 8. Automating: profiles and watch folder
+
+**Profiles** save a set of export options under a name:
+
+```bash
+medconv profiles list
+medconv profiles save lecture -f png -f mp4 --annotate -w soft
+medconv convert exam/ -o out/ --profile lecture
+```
+
+In the player: *Export… → Save as profile…*. Profiles are small JSON files and never
+contain paths or patient data.
+
+**Watch folder**: converts every exam that arrives in a folder.
+
+```bash
+medconv watch /path/to/inbox -o /path/to/out --profile teaching
+medconv watch /path/to/inbox -o /path/to/out --profile teaching --once   # from a scheduled task
+```
+
+Files are converted once they have stopped changing for 10 seconds (`--settle`), so a copy
+in progress is never processed half-way. Already converted files are remembered (as
+hashes) in `.medconv_watch.json` in the output folder.
+
+## 9. Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| "12-bit JPEG Extended needs the optional GPL decoder" | install from source with `pip install 'medconv[jpeg12]'` (the standalone app already includes it) |
+| A file is skipped with "Unable to decode the pixel data" | the compressed image is damaged; medconv rejects it without closing. Try another copy of the exam |
+| "… above the … MB limit" | the header asks for a huge image. If the file is genuine, raise `MEDCONV_MAX_MEMORY_MB` |
+| A CT looks washed out | choose a CT window (`-w soft`, `lung`, `bone`, …) or `-w auto` |
+| Video does not play in PowerPoint | export with `--video-codec h264` (`h265` and `ffv1` need modern players or VLC) |
+| An Interfile or MHD file does not open | its data file must be in the same folder as the header |
+| Interface in the wrong language | *Settings → Language*, or `--lang en` |
+| Anything else | run `medconv selftest` and include its output when reporting the problem |

@@ -18,6 +18,7 @@ from pydicom.pixels import apply_color_lut, apply_modality_lut
 from pydicom.uid import MPEGTransferSyntaxes
 
 from . import masking
+from .decoders import pixel_array
 from .i18n import N_
 from .lazy import LazyStack, lazy_threshold_bytes
 from .masking import ultrasound_regions
@@ -274,7 +275,7 @@ def decode_dataset(ds: Dataset) -> tuple[np.ndarray, bool]:
     rows, cols = _int(ds, "Rows", 0), _int(ds, "Columns", 0)
     check_size(float(rows) * cols * max(nframes, 1) * max(spp, 1) * 4, "DICOM pixel data")
     try:
-        arr = ds.pixel_array  # pydicom 3 converts YBR_* to RGB by default
+        arr = pixel_array(ds)  # YBR_* converted to RGB; GDCM isolated in a worker process
     except Exception as exc:
         ts = getattr(ds.file_meta, "TransferSyntaxUID", None) if hasattr(ds, "file_meta") else None
         if ts is not None and str(ts) == "1.2.840.10008.1.2.4.51" and _int(ds, "BitsStored", 8) > 8:

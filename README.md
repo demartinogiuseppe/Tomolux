@@ -356,3 +356,25 @@ pytest -q
 ```
 
 Tests use synthetic DICOM files (including an encapsulated H.264 clip) and pydicom's bundled samples.
+
+The file readers are fuzzed with malformed inputs (`python tools/fuzz.py --minutes 10`;
+a short run is part of the test suite and a longer one runs weekly in CI). Malformed
+compressed images that crash the GDCM decoder are handled in a separate worker process,
+so a corrupt file is rejected with a message instead of closing the application. See
+[docs/SECURITY.md](docs/SECURITY.md#fuzzing).
+
+**Regression check on real exams.** Keep a folder of anonymized exams outside the
+repository (one exam per file or subfolder) and record a snapshot before a change:
+
+```bash
+python tools/regression.py record ~/medconv-corpus --snapshots ~/medconv-snapshots
+# ... change the code ...
+python tools/regression.py check ~/medconv-corpus --snapshots ~/medconv-snapshots
+```
+
+`check` compares, per series, the derived metadata (modality, frames, spacing, frame rate,
+window, masking status), exact hashes of the decoded values and the 8-bit rendering of the
+first, middle and last frame, and flags entries that became much slower. Snapshots contain
+image data: never commit them.
+
+User manual: [English](docs/manual/en.md) · [Italiano](docs/manual/it.md). Changes: [CHANGELOG.md](CHANGELOG.md).
