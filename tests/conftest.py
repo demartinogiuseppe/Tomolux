@@ -125,3 +125,38 @@ def pydicom_samples() -> Path:
     import pydicom.data
 
     return Path(pydicom.data.__file__).parent / "test_files"
+
+
+def add_us_regions(ds, regions):
+    from pydicom.dataset import Dataset as _DS
+    from pydicom.sequence import Sequence
+
+    items = []
+    for x0, y0, x1, y1 in regions:
+        it = _DS()
+        it.RegionSpatialFormat = 1
+        it.RegionDataType = 1
+        it.RegionFlags = 0
+        it.RegionLocationMinX0, it.RegionLocationMinY0 = x0, y0
+        it.RegionLocationMaxX1, it.RegionLocationMaxY1 = x1, y1
+        items.append(it)
+    ds.SequenceOfUltrasoundRegions = Sequence(items)
+
+
+@pytest.fixture
+def us_with_text(tmp_path) -> Path:
+    """RGB ultrasound cine (6 frames, 60x80) with 'text' (value 250) outside one image region.
+
+    Image region: x 10..69, y 12..51 (value 100); burned-in 'text' in the top band and corners.
+    """
+    ds = base_dataset(UltrasoundMultiFrameImageStorage, "US")
+    frames = np.zeros((6, 60, 80, 3), np.uint8)
+    frames[:, 12:52, 10:70] = 100
+    frames[:, 0:8, 2:78] = 250  # header line: name, date, hospital
+    frames[:, 55:60, 0:20] = 250  # footer text
+    ds.set_pixel_data(frames, "RGB", 8)
+    ds.FrameTime = 40
+    add_us_regions(ds, [(10, 12, 69, 51)])
+    path = tmp_path / "us_text.dcm"
+    ds.save_as(path, enforce_file_format=True)
+    return path

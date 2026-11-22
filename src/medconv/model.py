@@ -33,6 +33,9 @@ class Series:
     spacing: tuple[float, float, float] | None = None  # (slice, row, column) in mm
     plane: str = "acquired"
     burned_in_risk: bool = False
+    keep_regions: list[tuple[int, int, int, int]] | None = None  # ultrasound image areas
+    mask_status: str = "not_needed"  # see medconv.masking
+    mask_reason: str = ""
     video_file: Path | None = None
     source_files: list[Path] = field(default_factory=list)
     info: dict[str, object] = field(default_factory=dict)
@@ -48,6 +51,10 @@ class Series:
         if self.frames is None:
             return int(self.info.get("rows", 0)), int(self.info.get("columns", 0))
         return int(self.frames.shape[1]), int(self.frames.shape[2])
+
+    @property
+    def can_mask(self) -> bool:
+        return bool(self.keep_regions)
 
     def ensure_decoded(self) -> np.ndarray:
         """Decode encapsulated video into RGB frames if needed."""

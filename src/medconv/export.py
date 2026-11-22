@@ -10,6 +10,8 @@ import numpy as np
 from PIL import Image
 
 from . import __version__
+from .i18n import tr
+from .masking import UNAVAILABLE, apply_mask
 from .model import Series
 from .render import encode_full_range, full_range_encoding, render_frame, resolve_window, to_pil
 from .security import output_path, safe_name
@@ -56,7 +58,7 @@ def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str
         raise ValueError(f"unknown depth '{depth}', use one of {', '.join(DEPTHS)}")
     notes: list[str] = []
     if depth != "8" and (series.is_color or series.kind == "video"):
-        notes.append(f"{series.label}: colour/video data is 8-bit; exported at depth 8")
+        notes.append(tr("{label}: colour/video data is 8-bit; exported at depth 8", label=series.label))
         depth = "8"
     fmts: list[str] = []
     for f in formats:
@@ -66,23 +68,24 @@ def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str
     if depth != "8":
         bad = [f for f in fmts if f in EIGHT_BIT_ONLY]
         if bad:
-            raise ValueError(f"{', '.join(bad).upper()} can only hold 8 bits; use PNG/TIFF (images) "
-                             "or MP4 with h265 / MKV (video) for depth " + depth)
+            raise ValueError(tr("{formats} can only hold 8 bits; use PNG/TIFF (images) "
+                                "or MP4 with h265 / MKV (video) for depth {depth}",
+                                formats=", ".join(bad).upper(), depth=depth))
     if depth == "float" and any(f != "tiff" for f in fmts):
-        raise ValueError("depth 'float' is only available as TIFF")
+        raise ValueError(tr("depth 'float' is only available as TIFF"))
 
     if codec == "auto":
         codec = {"8": "h264", "16": "h265", "full": "ffv1"}.get(depth, "h264")
         if "mkv" in fmts:
             codec = "ffv1"
     if "mkv" in fmts and codec != "ffv1":
-        raise ValueError("MKV output uses the lossless ffv1 codec; choose --video-codec ffv1 or auto")
+        raise ValueError(tr("MKV output uses the lossless ffv1 codec; choose --video-codec ffv1 or auto"))
     if "mp4" in fmts and codec == "ffv1":
-        raise ValueError("ffv1 is stored in MKV; use format 'mkv' instead of 'mp4'")
+        raise ValueError(tr("ffv1 is stored in MKV; use format 'mkv' instead of 'mp4'"))
     if depth != "8" and codec == "h264" and any(f in ("mp4", "mkv") for f in fmts):
-        raise ValueError("H.264 is 8-bit; use --video-codec h265 (10-bit) or ffv1/mkv (lossless 16-bit)")
+        raise ValueError(tr("H.264 is 8-bit; use --video-codec h265 (10-bit) or ffv1/mkv (lossless 16-bit)"))
     if depth == "full" and "mp4" in fmts:
-        notes.append(f"{series.label}: MP4 (HEVC 10-bit) is lossy; use MKV for lossless video")
+        notes.append(tr("{label}: MP4 (HEVC 10-bit) is lossy; use MKV for lossless video", label=series.label))
     return ExportPlan(fmts, depth, codec, notes)
 
 
@@ -98,11 +101,20 @@ def export_series(
     depth: str = "8",
     video_codec: str = "auto",
     notes: list[str] | None = None,
+    anonymize: bool = True,
 ) -> list[Path]:
-    """Export ``series`` into ``outdir``; returns written paths. See ``plan_export`` for depths."""
+    """Export ``series`` into ``outdir``; returns written paths. See ``plan_export`` for depths.
+
+    ``anonymize`` (default on): black out burned-in text outside the ultrasound image
+    regions. Exported files never carry DICOM metadata either way.
+    """
     plan = plan_export(series, formats, depth, video_codec)
     if notes is not None:
         notes.extend(plan.notes)
+        if anonymize and series.mask_status == UNAVAILABLE:
+            notes.append(tr("{label}: burned-in text could not be removed automatically ({reason}); "
+                            "check the images before sharing", label=series.label, reason=tr(series.mask_reason)))
+    mask = anonymize and series.can_mask
     outdir.mkdir(parents=True, exist_ok=True)
     fmts, depth = list(plan.formats), plan.depth
 
@@ -118,6 +130,7 @@ def export_series(
         and series.video_file is not None
         and scale == 1.0
         and fps is None
+        and not mask
     ):
         dst = output_path(outdir, f"{label}.mp4")
         transcode_to_mp4(series.video_file, dst)
@@ -130,10 +143,10 @@ def export_series(
     if exact and (abs(scale - 1.0) > 1e-3 or (fix_aspect and abs(series.pixel_aspect - 1.0) > 1e-3)):
         scale, fix_aspect = 1.0, False
         if notes is not None:
-            notes.append(f"{series.label}: depth {depth} keeps original pixels (no resize); "
-                         "spacing is in the JSON sidecar")
+            notes.append(tr("{label}: depth {depth} keeps original pixels (no resize); "
+                            "spacing is in the JSON sidecar", label=series.label, depth=depth))
 
-    images, mapping = _iter_images(series, window, invert, scale, fix_aspect, depth)
+    images, mapping = _iter_images(series, window, invert, scale, fix_aspect, depth, mask)
     sinks = [_make_sink(fmt, outdir, label, rate, plan.codec, depth) for fmt in fmts]
     count = 0
     for im in images:
@@ -147,21 +160,34 @@ def export_series(
     return written
 
 
-def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool, depth: str = "8"):
-    """(frames generator, value mapping). Video is streamed from disk."""
+def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool, depth: str = "8",
+                 mask: bool = False):
+    """(frames generator, value mapping). Video is streamed from disk.
+
+    Masking happens before any resampling, on the original pixel grid of the regions.
+    """
+    regions = series.keep_regions if mask else None
+
+    def masked(arr, fill=0):
+        return apply_mask(arr, regions, fill) if regions else arr
+
     if series.frames is None and series.video_file is not None:
-        gen = (to_pil(f, series.pixel_aspect, scale, fix_aspect) for f in iter_video_frames(series.video_file))
+        gen = (to_pil(masked(f), series.pixel_aspect, scale, fix_aspect) for f in iter_video_frames(series.video_file))
         return gen, {}
     series.ensure_decoded()
     if depth == "full":
         slope, intercept = full_range_encoding(series)
         mapping = {"encoding": "value = pixel * slope + intercept", "slope": slope, "intercept": intercept,
                    "lossless": slope == 1.0}
-        gen = (to_pil(encode_full_range(series.frames[i], slope, intercept), series.pixel_aspect, scale, fix_aspect)
+        gen = (to_pil(masked(encode_full_range(series.frames[i], slope, intercept)), series.pixel_aspect, scale,
+                      fix_aspect)
                for i in range(series.num_frames))
+        if regions:
+            mapping["masked_outside_ultrasound_regions"] = True
         return gen, mapping
     if depth == "float":
-        gen = (Image.fromarray(np.ascontiguousarray(series.frames[i], dtype=np.float32))
+        low = float(series.frames.min())
+        gen = (Image.fromarray(np.ascontiguousarray(masked(series.frames[i], low), dtype=np.float32))
                for i in range(series.num_frames))
         return gen, {"encoding": "value = pixel (32-bit float, original units)", "slope": 1.0,
                      "intercept": 0.0, "lossless": True}
@@ -172,7 +198,8 @@ def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool,
         c, w = win
         mapping = {"encoding": "windowed: pixel 0 = value <= C-W/2, 65535 = value >= C+W/2",
                    "window_center": c, "window_width": w}
-    gen = (to_pil(render_frame(series, i, win, invert, depth=bits), series.pixel_aspect, scale, fix_aspect)
+    gen = (to_pil(render_frame(series, i, win, invert, depth=bits, mask=mask), series.pixel_aspect, scale,
+                  fix_aspect)
            for i in range(series.num_frames))
     return gen, mapping
 

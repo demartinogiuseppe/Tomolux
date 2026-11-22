@@ -75,7 +75,8 @@ def _message(parent: QWidget, icon: QMessageBox.Icon, text: str) -> None:
     """Message box that never interprets text as HTML (messages can quote file contents)."""
     box = QMessageBox(icon, "medconv", text, QMessageBox.StandardButton.Ok, parent)
     box.setTextFormat(Qt.TextFormat.PlainText)
-    box.exec()
+    box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    box.open()  # window-modal but non-blocking: background work and tests keep running
 
 
 class Task(QThread):

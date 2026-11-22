@@ -4,17 +4,23 @@ Legally this is pseudonymisation, not anonymisation: UIDs are remapped with a sa
 hash, so whoever holds the salt and the originals can re-link records (GDPR Recital 26).
 
 It removes or blanks patient/staff/institution identifiers, dates and private tags,
-and remaps UIDs consistently. It does NOT touch pixel data: text burned into the
-image (common in ultrasound and screenshots) survives and must be checked by eye.
+and remaps UIDs consistently. For ultrasound with valid Ultrasound Regions it also
+blacks out the burned-in text outside the image areas (pixel data rewritten
+uncompressed). Other burned-in text (screenshots, scanned films, ultrasound without
+regions, text drawn inside the image area) survives and must be checked by eye.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pydicom
 from pydicom.dataset import Dataset
-from pydicom.uid import generate_uid
+from pydicom.pixels import apply_color_lut
+from pydicom.uid import MPEGTransferSyntaxes, generate_uid
+
+from .masking import apply_mask, ultrasound_regions
 
 REMOVE = [
     "PatientID", "OtherPatientIDs", "OtherPatientIDsSequence", "OtherPatientNames",
@@ -70,13 +76,68 @@ def anonymize_dataset(ds: Dataset, salt: str = "medconv", patient_label: str = "
     return ds
 
 
-def anonymize_file(src: Path, dst: Path, salt: str = "medconv") -> bool:
-    """Write a de-identified copy. Returns True if burned-in text may be present."""
+_PALETTE_TAGS = (
+    "RedPaletteColorLookupTableDescriptor", "GreenPaletteColorLookupTableDescriptor",
+    "BluePaletteColorLookupTableDescriptor", "RedPaletteColorLookupTableData",
+    "GreenPaletteColorLookupTableData", "BluePaletteColorLookupTableData",
+    "SegmentedRedPaletteColorLookupTableData", "SegmentedGreenPaletteColorLookupTableData",
+    "SegmentedBluePaletteColorLookupTableData", "PaletteColorLookupTableUID",
+)
+
+# anonymize_file() results
+CLEAN = "clean"  # no burned-in text expected
+MASKED = "masked"  # text outside the ultrasound regions was blacked out in the pixel data
+UNMASKED = "unmasked"  # burned-in text may remain (no usable regions, video, or masking disabled)
+
+
+def mask_pixel_data(ds: Dataset) -> tuple[bool, str]:
+    """Black out pixels outside the Ultrasound Regions, in place. Returns (done, reason)."""
+    rows, cols = int(ds.get("Rows", 0) or 0), int(ds.get("Columns", 0) or 0)
+    regions, reason = ultrasound_regions(ds, rows, cols)
+    if not regions:
+        return False, reason
+    ts = getattr(getattr(ds, "file_meta", None), "TransferSyntaxUID", None)
+    if ts in MPEGTransferSyntaxes:
+        return False, "pixel masking of encapsulated video is not supported"
+    arr = ds.pixel_array  # YBR is converted to RGB
+    photometric = str(ds.get("PhotometricInterpretation", "MONOCHROME2"))
+    bits = int(ds.get("BitsStored", 8) or 8)
+    if photometric == "PALETTE COLOR":
+        arr = apply_color_lut(arr, ds)
+        bits = 8 if arr.dtype == np.uint8 else 16
+        photometric = "RGB"
+        for kw in _PALETTE_TAGS:
+            if kw in ds:
+                delattr(ds, kw)
+    elif int(ds.get("SamplesPerPixel", 1) or 1) == 3:
+        photometric = "RGB"
+    fill = (1 << bits) - 1 if photometric == "MONOCHROME1" else 0  # displayed as black
+    if int(ds.get("PixelRepresentation", 0) or 0) == 1 and photometric.startswith("MONO"):
+        fill = int(arr.min()) if photometric == "MONOCHROME2" else int(arr.max())
+    arr = apply_mask(arr, regions, fill, multiframe=int(ds.get("NumberOfFrames", 1) or 1) > 1)
+    ds.set_pixel_data(arr, photometric, bits, generate_instance_uid=False)
+    return True, ""
+
+
+def anonymize_file(src: Path, dst: Path, salt: str = "medconv", mask_pixels: bool = True) -> str:
+    """Write a de-identified copy; returns CLEAN, MASKED or UNMASKED (see above).
+
+    With ``mask_pixels`` (default), ultrasound images with valid Ultrasound Regions get
+    the burned-in text outside those regions removed from the pixel data.
+    """
     ds = pydicom.dcmread(src)
-    burned = str(ds.get("BurnedInAnnotation", "")).upper() != "NO" and str(ds.get("Modality", "")) in {
-        "US", "OT", "SC", "XC", "ES", "GM"
-    }
+    risky = str(ds.get("BurnedInAnnotation", "")).upper() == "YES" or (
+        str(ds.get("BurnedInAnnotation", "")).upper() != "NO"
+        and str(ds.get("Modality", "")) in {"US", "IVUS", "OT", "SC", "XC", "ES", "GM"}
+    )
+    status = CLEAN if not risky else UNMASKED
+    if mask_pixels and "PixelData" in ds:
+        done, _reason = mask_pixel_data(ds)
+        if done:
+            status = MASKED
     anonymize_dataset(ds, salt=salt)
+    if status == MASKED:
+        ds.DeidentificationMethod = "medconv; US text outside image regions removed"  # LO: max 64
     dst.parent.mkdir(parents=True, exist_ok=True)
     ds.save_as(dst, enforce_file_format=True)
-    return burned
+    return status

@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from .masking import apply_mask
 from .model import Series
 
 # (center, width) in Hounsfield units; meaningful for CT only.
@@ -74,17 +75,24 @@ def render_frame(
     window: tuple[float, float] | None = None,
     invert: bool | None = None,
     depth: int = 8,
+    mask: bool = False,
 ) -> np.ndarray:
-    """One windowed frame: uint8 (depth 8) or uint16 (depth 16); color frames are always uint8."""
+    """One windowed frame: uint8 (depth 8) or uint16 (depth 16); color frames are always uint8.
+
+    ``mask``: black out everything outside the ultrasound image regions (burned-in text).
+    """
     frames = series.ensure_decoded()
     frame = frames[index]
     if series.is_color:
-        return frame
-    if window is None:
-        window = resolve_window(series, None)
-    img = apply_window(frame, *window, depth=depth)
-    if series.invert if invert is None else invert:
-        img = np.iinfo(img.dtype).max - img
+        img = frame
+    else:
+        if window is None:
+            window = resolve_window(series, None)
+        img = apply_window(frame, *window, depth=depth)
+        if series.invert if invert is None else invert:
+            img = np.iinfo(img.dtype).max - img
+    if mask and series.keep_regions:
+        img = apply_mask(img, series.keep_regions, 0)
     return img
 
 

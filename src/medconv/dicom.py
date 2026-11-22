@@ -16,6 +16,8 @@ from pydicom.multival import MultiValue
 from pydicom.pixels import apply_color_lut, apply_modality_lut
 from pydicom.uid import MPEGTransferSyntaxes
 
+from . import masking
+from .masking import ultrasound_regions
 from .model import Series
 from .security import check_size, safe_name
 from .tempfiles import private_tempdir
@@ -185,6 +187,20 @@ def _pixel_aspect(ds: Dataset) -> float:
     return 1.0
 
 
+def _mask_fields(ds: Dataset) -> dict:
+    """Burned-in text risk and, for ultrasound, the regions that hold the real image."""
+    risk = _burned_in_risk(ds)
+    regions, reason = ultrasound_regions(ds, _int(ds, "Rows", 0), _int(ds, "Columns", 0))
+    if regions:
+        status = masking.AVAILABLE
+    elif risk:
+        status = masking.UNAVAILABLE
+        reason = reason if "SequenceOfUltrasoundRegions" in ds else "no Ultrasound Regions in the file"
+    else:
+        status, reason = masking.NOT_NEEDED, ""
+    return {"burned_in_risk": risk, "keep_regions": regions, "mask_status": status, "mask_reason": reason}
+
+
 def _burned_in_risk(ds: Dataset) -> bool:
     flag = str(ds.get("BurnedInAnnotation", "") or "").upper()
     if flag == "YES":
@@ -314,7 +330,7 @@ def load_dicom_file(path: Path) -> Series:
         invert=str(ds.get("PhotometricInterpretation", "")) == "MONOCHROME1",
         pixel_aspect=_pixel_aspect(ds),
         spacing=_spacing(ds),
-        burned_in_risk=_burned_in_risk(ds),
+        **_mask_fields(ds),
         source_files=[path],
         info=info,
     )
@@ -424,7 +440,7 @@ def load_series(paths: list[Path]) -> list[Series]:
                 invert=str(first.get("PhotometricInterpretation", "")) == "MONOCHROME1",
                 pixel_aspect=_pixel_aspect(first),
                 spacing=_spacing(first, gap),
-                burned_in_risk=_burned_in_risk(first),
+                **_mask_fields(first),
                 source_files=[p for p, _ in used],
                 info=info,
             )
