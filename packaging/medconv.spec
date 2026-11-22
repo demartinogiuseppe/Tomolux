@@ -20,7 +20,7 @@ datas += collect_data_files("medconv")  # translations
 FFMPEG_DIR = os.environ.get("MEDCONV_FFMPEG_DIR")
 ffmpeg_bins = []
 if FFMPEG_DIR:
-    exe = Path(FFMPEG_DIR) / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+    exe = (ROOT / FFMPEG_DIR) / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
     ffmpeg_bins = [(str(exe), "ffmpeg")]
 else:
     datas += collect_data_files("imageio_ffmpeg", includes=["binaries/*"])

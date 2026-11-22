@@ -123,8 +123,9 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
 
     # the ffmpeg program: our own build (packaging/ffmpeg) for releases
     ffdir = os.environ.get("MEDCONV_FFMPEG_DIR")
-    if ffdir and (Path(ffdir) / "licenses" / "ffmpeg").is_dir():
-        shutil.copytree(Path(ffdir) / "licenses" / "ffmpeg", out / "ffmpeg", dirs_exist_ok=True)
+    ffpath = root / ffdir if ffdir else None  # relative to the repository (absolute paths stay as they are)
+    if ffpath and (ffpath / "licenses" / "ffmpeg").is_dir():
+        shutil.copytree(ffpath / "licenses" / "ffmpeg", out / "ffmpeg", dirs_exist_ok=True)
         versions.append("ffmpeg: see ffmpeg/build-info.txt (GPL-2.0-or-later)")
     else:
         _missing("the ffmpeg built from source (MEDCONV_FFMPEG_DIR)")
