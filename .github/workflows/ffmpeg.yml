@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Cached build
         id: cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ffbuild
           key: ffmpeg-${{ matrix.name }}-${{ hashFiles('packaging/ffmpeg/**') }}
