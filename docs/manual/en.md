@@ -53,6 +53,7 @@ What medconv recognises:
 | **NIfTI / Analyze / MGH / NRRD / MetaImage** | shown in radiological orientation |
 | **Interfile** (nuclear medicine) | header and data file must be in the same folder |
 | An ordinary **video** (endoscopy, MP4, AVI, …) | streamed |
+| Separate **captures** of one series (ultrasound stills, X-ray views) | grouped as *stills*: browse them with the slider; exported as PNG |
 
 Several exams in one folder appear in the series tree as *Study 1*, *Study 2*, …;
 no patient name is shown.

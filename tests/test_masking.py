@@ -188,3 +188,7 @@ def test_colour_stills_of_a_series_are_stacked(tmp_path):
     assert [int(stack.frames[i][30, 40, 0]) for i in range(4)] == [0, 40, 80, 120]  # instance order
     assert stack.mask_status == AVAILABLE
     assert render_frame(stack, 3, mask=True)[:8].max() == 0
+    assert stack.kind == "stills"  # separate captures, not a clip
+    from medconv.export import auto_formats
+
+    assert auto_formats(stack) == ["png"]

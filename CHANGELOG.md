@@ -29,7 +29,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   weekly 40-minute run in CI.
 - **Code quality**: ruff, mypy and pip-audit in CI, Dependabot, SBOM in app builds.
 - Colour stills of one series (e.g. colour Doppler captures) are grouped into one series
-  browsable with the slider, instead of one entry per image.
+  browsable with the slider, instead of one entry per image. Stacks of ultrasound, X-ray or
+  colour images without a frame rate are shown as **stills** (separate captures, browsed at
+  1 image/s and exported as PNG) instead of being treated as a 15 fps clip.
 - PET and nuclear medicine series open in the *hot iron* colour map (can be changed per series).
 
 ### Fixed

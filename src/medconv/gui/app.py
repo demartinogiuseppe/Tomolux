@@ -89,6 +89,7 @@ _LABELS = [
     N_("volume"),
     N_("cine"),
     N_("video"),
+    N_("stills"),
     N_("gray"),
     N_("hot"),
     N_("hot iron"),

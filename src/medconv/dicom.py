@@ -596,8 +596,15 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
             gap = float(np.median(diffs)) if diffs.size else None
         modality = str(first.get("Modality", "OT") or "OT")
         fps = _fps(first)
-        # colour stacks are browsed frame by frame; reformatting needs grayscale volumes
-        kind: Kind = "cine" if color or modality in CINE_MODALITIES or fps else "volume"
+        # Without a frame rate, a stack of colour or ultrasound/X-ray images is a set of
+        # separate captures ("stills"), not a clip; reformatting needs grayscale volumes.
+        kind: Kind
+        if fps:
+            kind = "cine"
+        elif color or modality in CINE_MODALITIES:
+            kind = "stills"
+        else:
+            kind = "volume"
         info = _summary(first)
         info["frames"] = len(used)
         result.append(

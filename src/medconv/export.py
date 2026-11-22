@@ -29,15 +29,15 @@ ALL_FORMATS = tuple(IMAGE_FORMATS) + tuple(sorted(VIDEO_FORMATS)) + tuple(sorted
 DEPTHS = ("8", "16", "full", "float")
 EIGHT_BIT_ONLY = {"jpg", "gif", "sheet", "pdf"}
 
-DEFAULT_FPS = {"cine": 15.0, "video": 25.0, "volume": 10.0, "image": 1.0}
+DEFAULT_FPS = {"cine": 15.0, "video": 25.0, "volume": 10.0, "image": 1.0, "stills": 1.0}
 
 
 def auto_formats(series: Series, depth: str = "8") -> list[str]:
     if depth == "float":
         return ["tiff"]
     video = "mkv" if depth == "full" else "mp4"
-    if series.kind == "image":
-        return ["png"]
+    if series.kind in ("image", "stills"):
+        return ["png"]  # stills: one PNG per image, never a video
     if series.kind in ("cine", "video"):
         return [video]
     return ["png", video]  # volume: slices + a scroll-through clip

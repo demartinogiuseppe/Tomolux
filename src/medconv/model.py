@@ -12,7 +12,8 @@ import numpy as np
 if TYPE_CHECKING:
     from .lazy import LazyStack
 
-Kind = Literal["image", "volume", "cine", "video"]
+# stills: separate images of one series (e.g. ultrasound captures), browsed one by one, not a clip
+Kind = Literal["image", "volume", "cine", "video", "stills"]
 
 
 def _as_int(value: object) -> int:

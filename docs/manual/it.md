@@ -54,6 +54,7 @@ Cosa riconosce medconv:
 | **NIfTI / Analyze / MGH / NRRD / MetaImage** | mostrati in orientamento radiologico |
 | **Interfile** (medicina nucleare) | intestazione e file dati devono stare nella stessa cartella |
 | Un **video** comune (endoscopia, MP4, AVI, …) | letto in streaming |
+| **Immagini separate** di una serie (foto ecografiche, proiezioni radiografiche) | raggruppate come *serie di immagini*: si sfogliano con lo slider; esportate in PNG |
 
 Più esami nella stessa cartella compaiono nell'albero come *Studio 1*, *Studio 2*, …;
 nessun nome di paziente viene mostrato.

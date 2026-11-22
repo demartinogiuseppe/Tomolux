@@ -29,6 +29,7 @@ T: dict[str, tuple[str, str, str, str]] = {
     "volume": ("volume", "volume", "Volumen", "volumen"),
     "cine": ("cine", "ciné", "Cine", "cine"),
     "video": ("video", "vidéo", "Video", "vídeo"),
+    "stills": ("serie di immagini", "série d'images", "Bildserie", "serie de imágenes"),
     # ------------------------------------------------------------------ info table keys
     "Modality": ("Modalità", "Modalité", "Modalität", "Modalidad"),
     "Sop class": ("Classe SOP", "Classe SOP", "SOP-Klasse", "Clase SOP"),
