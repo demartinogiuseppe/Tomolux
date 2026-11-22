@@ -28,6 +28,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Fuzzing** of the file readers (`tools/fuzz.py`), a short run in the test suite and a
   weekly 40-minute run in CI.
 - **Code quality**: ruff, mypy and pip-audit in CI, Dependabot, SBOM in app builds.
+- Colour stills of one series (e.g. colour Doppler captures) are grouped into one series
+  browsable with the slider, instead of one entry per image.
+- PET and nuclear medicine series open in the *hot iron* colour map (can be changed per series).
 
 ### Fixed
 - Single-frame images of one series were stacked by size alone, and the stack used the

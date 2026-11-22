@@ -342,3 +342,22 @@ def test_series_tree_groups_studies(app, tmp_path, us_cine, monkeypatch):
     win._on_tree_item(tree.topLevelItem(0))
     assert win.current is win.series[ct]
     win.close()
+
+
+def test_nuclear_medicine_opens_with_a_colour_map(app, tmp_path):
+    import numpy as np
+    from pydicom.uid import generate_uid
+
+    from .conftest import base_dataset
+
+    ds = base_dataset("1.2.840.10008.5.1.4.1.1.20", "NM", generate_uid())
+    ds.set_pixel_data(np.arange(4 * 16 * 16, dtype=np.uint16).reshape(4, 16, 16), "MONOCHROME2", 16)
+    ds.save_as(tmp_path / "nm.dcm", enforce_file_format=True)
+    win = MainWindow()
+    win.show()
+    win.open_paths([tmp_path / "nm.dcm"], wait=True)
+    win.select_index(0)
+    assert win.colormap_combo.currentData() == "hot iron"
+    win.colormap_combo.setCurrentIndex(win.colormap_combo.findData("gray"))  # the user's choice is kept
+    assert win.state.colormap == "gray"
+    win.close()

@@ -80,7 +80,7 @@ scrub slider: hover over it to preview a frame.
 - *compare*: put a prior exam next to the current one; scrolling is synchronised;
 - *MPR*: three planes with a linked crosshair; click any view to move the others.
 
-**Display options** in the side panel: colour map (for NM/PET), thick-slab projection
+**Display options** in the side panel: colour map (PET and nuclear medicine open in *hot iron*), thick-slab projection
 (MIP for vessels, MinIP for airways, average), and DICOM overlays (off by default because
 they can contain text).
 

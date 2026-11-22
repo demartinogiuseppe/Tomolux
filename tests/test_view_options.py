@@ -176,3 +176,10 @@ def test_player_view_controls(ct_series, us_cine, tmp_path, monkeypatch):
     assert win.colormap_combo.currentData() == "hot"  # remembered per series
     win.close()
     app.processEvents()
+
+
+def test_default_colormap_by_modality():
+    from medconv.colormaps import default_colormap
+
+    assert default_colormap("PT") == default_colormap("NM") == "hot iron"
+    assert default_colormap("CT") == default_colormap("US") == "gray"

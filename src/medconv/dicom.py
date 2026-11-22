@@ -528,10 +528,11 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
         ts = hdr.file_meta.get("TransferSyntaxUID") if hasattr(hdr, "file_meta") else None
         multi = _int(hdr, "NumberOfFrames", 1) > 1 or ts in MPEGTransferSyntaxes
         uid = hdr.get("SeriesInstanceUID")
-        if multi or not uid or _int(hdr, "SamplesPerPixel", 1) != 1:
+        color = _int(hdr, "SamplesPerPixel", 1) != 1 or str(hdr.get("PhotometricInterpretation", "")) == "PALETTE COLOR"
+        if multi or not uid:
             singles.append(p)
         else:
-            groups[(str(uid), int(hdr.Rows), int(hdr.Columns), _mask_signature(hdr))].append((p, hdr))
+            groups[(str(uid), int(hdr.Rows), int(hdr.Columns), color, _mask_signature(hdr))].append((p, hdr))
 
     jobs = len(singles) + len(groups)
     done = 0
@@ -545,7 +546,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
             warnings.warn(f"skipping {p.name}: {exc}", stacklevel=2)
 
     lazy_limit = lazy_threshold_bytes()
-    for (uid, rows, cols, _sig), members in groups.items():
+    for (uid, rows, cols, color, _sig), members in groups.items():
         done += 1
         report(N_("Loading images"), done, jobs)
         if len(members) == 1:
@@ -557,7 +558,15 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
         members.sort(key=lambda m: _stack_key(m[1], m[0]))
         used: list[tuple[Path, Dataset]]
         frames: np.ndarray | LazyStack
-        if float(len(members)) * rows * cols * 4 > lazy_limit:
+        if color and float(len(members)) * rows * cols * 3 > lazy_limit:
+            # colour stills are stacked in memory only: above the limit each stays a separate image
+            for p, _ in members:
+                try:
+                    result.append(load_dicom_file(p))
+                except Exception as exc:  # noqa: BLE001
+                    warnings.warn(f"skipping {p.name}: {exc}", stacklevel=2)
+            continue
+        if not color and float(len(members)) * rows * cols * 4 > lazy_limit:
             used = members
             frames = LazyStack([p for p, _ in used], rows, cols, _decode_slice)
         else:
@@ -571,7 +580,10 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
                     warnings.warn(f"skipping {p.name}: {exc}", stacklevel=2)
             if not decoded:
                 continue
-            frames = np.empty((len(decoded), rows, cols), np.float32)  # no extra copies
+            if color:
+                frames = np.empty((len(decoded), rows, cols, 3), np.uint8)
+            else:
+                frames = np.empty((len(decoded), rows, cols), np.float32)  # no extra copies
             for i, f in enumerate(decoded):
                 frames[i] = f
             del decoded
@@ -584,7 +596,8 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
             gap = float(np.median(diffs)) if diffs.size else None
         modality = str(first.get("Modality", "OT") or "OT")
         fps = _fps(first)
-        kind: Kind = "cine" if modality in CINE_MODALITIES or fps else "volume"
+        # colour stacks are browsed frame by frame; reformatting needs grayscale volumes
+        kind: Kind = "cine" if color or modality in CINE_MODALITIES or fps else "volume"
         info = _summary(first)
         info["frames"] = len(used)
         result.append(
@@ -593,9 +606,10 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
                 modality=modality,
                 kind=kind,
                 frames=frames,
+                is_color=color,
                 fps=fps,
-                default_window=_default_window(first),
-                invert=str(first.get("PhotometricInterpretation", "")) == "MONOCHROME1",
+                default_window=None if color else _default_window(first),
+                invert=not color and str(first.get("PhotometricInterpretation", "")) == "MONOCHROME1",
                 pixel_aspect=_pixel_aspect(first),
                 spacing=_spacing(first, gap),
                 **_mask_fields(first),

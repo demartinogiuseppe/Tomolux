@@ -174,7 +174,7 @@ class LayoutController:
 
     def _compare_state(self):
         idx = self.compare_combo.currentData()
-        return self.win.states.setdefault(idx, type(self.win.state)())
+        return self.win.state_for(idx)
 
     def _render_compare(self, follow: bool = True) -> None:
         vp, s = self.compare, self.compare.series

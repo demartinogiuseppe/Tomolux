@@ -51,7 +51,7 @@ from PySide6.QtWidgets import (
 
 from .. import __version__
 from ..anonymize import anonymize_files
-from ..colormaps import COLORMAPS
+from ..colormaps import COLORMAPS, default_colormap
 from ..export import DEFAULT_FPS, ViewOptions, export_series, plan_export
 from ..i18n import N_, tr
 from ..loader import load
@@ -984,7 +984,16 @@ class MainWindow(QMainWindow):
 
     @property
     def state(self) -> ViewState:
-        return self.states.setdefault(self.current_idx, ViewState())
+        return self.state_for(self.current_idx)
+
+    def state_for(self, idx: int) -> ViewState:
+        """Display state of series ``idx``, created on first use with the modality's colour map."""
+        st = self.states.get(idx)
+        if st is None:
+            series = self.series[idx] if 0 <= idx < len(self.series) else None
+            st = ViewState(colormap=default_colormap(series.modality) if series and not series.is_color else "gray")
+            self.states[idx] = st
+        return st
 
     def select_series(self, row: int) -> None:
         if row < 0 or row >= len(self.series):

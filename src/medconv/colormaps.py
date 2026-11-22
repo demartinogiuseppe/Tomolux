@@ -68,3 +68,11 @@ def apply_colormap(gray8: np.ndarray, name: str | None) -> np.ndarray:
     if not name or name == "gray":
         return gray8
     return lut(name)[gray8]
+
+
+DEFAULT_BY_MODALITY = {"PT": "hot iron", "NM": "hot iron"}
+
+
+def default_colormap(modality: str) -> str:
+    """Colour map the player starts with: hot iron for PET and nuclear medicine, else gray."""
+    return DEFAULT_BY_MODALITY.get(modality, "gray")

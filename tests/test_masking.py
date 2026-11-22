@@ -160,3 +160,31 @@ def test_stills_with_different_layouts_are_not_stacked(tmp_path):
         for i in range(s.num_frames):
             shown = render_frame(s, i, mask=True)
             assert shown.max() <= 100  # no 'text' left in any frame
+
+
+def test_colour_stills_of_a_series_are_stacked(tmp_path):
+    """RGB stills of one series with the same layout become one browsable series."""
+    from pydicom.uid import UltrasoundImageStorage, generate_uid
+
+    series_uid = generate_uid()
+    for n in range(4):
+        ds = base_dataset(UltrasoundImageStorage, "US", series_uid)
+        img = np.zeros((60, 80, 3), np.uint8)
+        img[12:52, 10:70] = (n * 40, 100, 50)  # image area, a different colour per still
+        img[0:8] = 250  # burned-in header
+        ds.set_pixel_data(img, "RGB", 8)
+        ds.InstanceNumber = n + 1
+        add_us_regions(ds, [(10, 12, 69, 51)])
+        ds.save_as(tmp_path / f"{n}.dcm", enforce_file_format=True)
+    other = base_dataset(UltrasoundImageStorage, "US", series_uid)  # different layout: kept apart
+    other.set_pixel_data(np.full((60, 80, 3), 90, np.uint8), "RGB", 8)
+    add_us_regions(other, [(0, 0, 79, 59)])
+    other.save_as(tmp_path / "other.dcm", enforce_file_format=True)
+
+    series, _ = load([tmp_path])
+    assert sorted(s.num_frames for s in series) == [1, 4]
+    stack = next(s for s in series if s.num_frames == 4)
+    assert stack.is_color and stack.frames.shape == (4, 60, 80, 3) and stack.frames.dtype == np.uint8
+    assert [int(stack.frames[i][30, 40, 0]) for i in range(4)] == [0, 40, 80, 120]  # instance order
+    assert stack.mask_status == AVAILABLE
+    assert render_frame(stack, 3, mask=True)[:8].max() == 0

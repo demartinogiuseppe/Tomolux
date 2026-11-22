@@ -82,7 +82,7 @@ l'anteprima del frame.
 - *confronto*: affianca un esame precedente a quello attuale; lo scorrimento è sincronizzato;
 - *MPR*: tre piani con mirino collegato; un clic in una vista sposta le altre.
 
-**Opzioni di visualizzazione** nel pannello laterale: mappa colore (per MN/PET), proiezione
+**Opzioni di visualizzazione** nel pannello laterale: mappa colore (PET e medicina nucleare si aprono in *hot iron*), proiezione
 a spessore (MIP per i vasi, MinIP per le vie aeree, media) e overlay DICOM (spenti di
 default perché possono contenere testo).
 
