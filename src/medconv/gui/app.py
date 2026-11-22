@@ -121,8 +121,8 @@ def disclaimer() -> str:
     return tr("Not a medical device — not for diagnostic use")
 
 
-def accept_terms(parent: QWidget | None = None) -> bool:
-    """Terms of use at first start: True if the user accepts them."""
+def terms_box(parent: QWidget | None = None) -> tuple[QMessageBox, QPushButton]:
+    """The terms-of-use dialog and its "I accept" button."""
     from ..terms import terms_paragraphs
 
     box = QMessageBox(parent)
@@ -133,6 +133,12 @@ def accept_terms(parent: QWidget | None = None) -> bool:
     accept = box.addButton(tr("I accept"), QMessageBox.ButtonRole.AcceptRole)
     box.addButton(tr("Quit"), QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(accept)
+    return box, accept
+
+
+def accept_terms(parent: QWidget | None = None) -> bool:
+    """Terms of use at first start: True if the user accepts them."""
+    box, accept = terms_box(parent)
     box.exec()
     return box.clickedButton() is accept
 

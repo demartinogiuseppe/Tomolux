@@ -365,22 +365,16 @@ def test_nuclear_medicine_opens_with_a_colour_map(app, tmp_path):
 
 @pytest.mark.parametrize("button", ["I accept", "Quit"])
 def test_terms_must_be_accepted_at_first_start(app, button):
-    from PySide6.QtCore import QTimer
-    from PySide6.QtWidgets import QMessageBox
+    """The dialog states the terms, and only "I accept" counts as accepting (no modal loop)."""
+    from medconv.gui.app import terms_box
 
-    from medconv.gui.app import accept_terms
-
-    def click():
-        for w in QApplication.topLevelWidgets():
-            if isinstance(w, QMessageBox) and w.isVisible():
-                assert "not a medical device" in w.informativeText()
-                assert "as is" in w.informativeText()
-                next(b for b in w.buttons() if b.text() == button).click()
-                return
-        QTimer.singleShot(50, click)
-
-    QTimer.singleShot(50, click)
-    assert accept_terms() is (button == "I accept")
+    box, accept = terms_box()
+    text = box.informativeText()
+    assert "not a medical device" in text and "as is" in text and "no liability" in text
+    box.show()
+    next(b for b in box.buttons() if b.text() == button).click()
+    assert (box.clickedButton() is accept) is (button == "I accept")
+    box.close()
 
 
 def test_accepted_terms_survive_the_settings_dialog(app):
