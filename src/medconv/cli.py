@@ -11,12 +11,14 @@ from pathlib import Path
 from . import __version__
 from .anonymize import DATE_MODES
 from .colormaps import COLORMAPS
-from .export import ALL_FORMATS, DEPTHS, ViewOptions, export_series
+from .export import ALL_FORMATS, DEPTHS
 from .i18n import LANGUAGES, N_, env_language, set_language, tr
 from .loader import collect_files, load
-from .masking import AVAILABLE, UNAVAILABLE, normalize_rect, parse_rect
-from .reformat import PLANES, available_planes, reformat
-from .render import CT_PRESETS, WINDOW_MODES, Slab
+from .masking import AVAILABLE, UNAVAILABLE, parse_rect
+from .pipeline import convert_series, parse_window
+from .profiles import ExportOptions, load_profile
+from .reformat import PLANES
+from .render import CT_PRESETS, Slab
 from .security import printable
 from .video import VIDEO_CODECS
 
@@ -106,111 +108,109 @@ def _parse_window(text: str | None):
     return text
 
 
+def _report(level: str, message: str) -> None:
+    print(message, file=sys.stdout if level == "info" else sys.stderr)
+
+
+def options_from_args(args) -> ExportOptions:
+    """Profile (if any) first, then every option given explicitly on the command line."""
+    opts = load_profile(args.profile) if getattr(args, "profile", None) else ExportOptions()
+    if args.format:
+        opts.formats = list(args.format)
+    for name in ("depth", "video_codec", "window", "scale", "fps", "colormap", "slab", "sheet_tiles"):
+        value = getattr(args, name)
+        if value is not None:
+            setattr(opts, name, value)
+    if args.invert:
+        opts.invert = True
+    if args.no_invert:
+        opts.invert = False
+    if args.no_aspect:
+        opts.fix_aspect = False
+    if args.plane:
+        opts.planes = list(args.plane)
+    if args.mask:
+        opts.masks = list(opts.masks) + [tuple(m) for m in args.mask]
+    for flag in ("overlays", "annotate", "deface"):
+        if getattr(args, flag):
+            setattr(opts, flag, True)
+    if args.no_anonymize:
+        opts.anonymize = False
+    opts.validate()
+    return opts
+
+
 def cmd_convert(args) -> int:
+    try:
+        opts = options_from_args(args)
+        parse_window(opts.window)
+    except KeyError as exc:
+        print(tr("unknown profile '{name}'", name=exc.args[0]), file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(printable(exc), file=sys.stderr)
+        return 2
     series, other = load(args.inputs, not args.no_recursive)
     if not series:
         print(tr("no image series found"), file=sys.stderr)
         return 1
-    window = _parse_window(args.window)
-    if window is not None and not isinstance(window, tuple) and window not in WINDOW_MODES + tuple(CT_PRESETS):
-        print(tr("unknown window '{name}'", name=window), file=sys.stderr)
-        return 2
-    invert = True if args.invert else (False if args.no_invert else None)
-    anonymize = not args.no_anonymize
-    manual = list(args.mask or [])
-    failures = 0
-    unmasked: list[str] = []
-    if args.deface:  # before reformatting, so that coronal/sagittal views are defaced too
-        from .deface import DefaceError, deface
-
-        defaced = []
-        for s in series:
-            if s.modality in ("CT", "MR") and s.kind == "volume":
-                try:
-                    s = deface(s)
-                except DefaceError as exc:
-                    print(tr("warning: {label}: cannot deface ({reason})", label=s.label, reason=exc), file=sys.stderr)
-            defaced.append(s)
-        series = defaced
-    jobs = []
-    for s in series:
-        for plane in args.plane or ["acquired"]:
-            if plane != "acquired" and plane not in available_planes(s):
-                continue
-            jobs.append(reformat(s, plane) if plane != "acquired" else s)
-    for s in jobs:
-        if manual and s.plane == "acquired":
-            rows, cols = s.shape
-            for rect in manual:
-                try:
-                    s.hide_regions.append(normalize_rect(rect, (rows, cols)))
-                except ValueError:
-                    print(
-                        tr("warning: {label}: mask {rect} is outside the image", label=s.label, rect=rect),
-                        file=sys.stderr,
-                    )
-        if isinstance(window, str) and window in CT_PRESETS and s.modality not in ("CT", ""):
-            print(
-                tr(
-                    "warning: {label}: preset '{preset}' is meant for CT (HU), modality is {modality}",
-                    label=s.label,
-                    preset=window,
-                    modality=s.modality,
-                ),
-                file=sys.stderr,
-            )
-        notes: list[str] = []
-        try:
-            paths = export_series(
-                s,
-                args.output,
-                args.format or ["auto"],
-                window=window,
-                invert=invert,
-                scale=args.scale,
-                fps=args.fps,
-                fix_aspect=not args.no_aspect,
-                depth=args.depth,
-                annotations=args.annotate,
-                view=ViewOptions(args.colormap, args.slab, args.overlays),
-                sheet_tiles=args.sheet_tiles,
-                video_codec=args.video_codec,
-                notes=notes,
-                anonymize=anonymize,
-            )
-        except Exception as exc:  # noqa: BLE001 - keep going with the other series
-            failures += 1
-            print(tr("error: {label}: {message}", label=s.label, message=printable(exc)), file=sys.stderr)
-            continue
-        for n in notes:
-            print(tr("note: {message}", message=printable(n)), file=sys.stderr)
-        summary = ", ".join(sorted({p.suffix[1:] for p in paths}))
-        masked = tr(", burned-in text masked") if anonymize and s.can_mask else ""
-        print(
-            tr(
-                "{label} [{kind}, {n} frame(s)] -> {files} file(s) ({summary})",
-                label=s.label,
-                kind=s.kind,
-                n=s.num_frames,
-                files=len(paths),
-                summary=summary,
-            )
-            + masked
-        )
-        if s.burned_in_risk and not (anonymize and s.can_mask):
-            unmasked.append(s.label)
-    if unmasked:
-        print(
-            tr(
-                "note: {n} series may contain burned-in text (patient data in the pixels); check before sharing",
-                n=len(unmasked),
-            ),
-            file=sys.stderr,
-        )
+    result = convert_series(series, args.output, opts, _report)
     if other and args.verbose:
         for p in other:
             print(tr("skipped (unsupported): {path}", path=printable(p)), file=sys.stderr)
-    return 1 if failures else 0
+    return 1 if result.failures else 0
+
+
+def cmd_watch(args) -> int:
+    from .watch import watch
+
+    try:
+        opts = options_from_args(args)
+    except KeyError as exc:
+        print(tr("unknown profile '{name}'", name=exc.args[0]), file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(printable(exc), file=sys.stderr)
+        return 2
+    if not args.input.is_dir():
+        print(tr("not a folder: {path}", path=printable(args.input)), file=sys.stderr)
+        return 2
+    try:
+        watch(args.input, args.output, opts, _report, interval=args.interval, settle=args.settle, once=args.once)
+    except KeyboardInterrupt:
+        print(tr("stopped"), file=sys.stderr)
+    return 0
+
+
+def cmd_profiles(args) -> int:
+    import json
+
+    from .profiles import all_profiles, delete_profile, save_profile
+
+    if args.action == "list":
+        for name, (desc, _opts, builtin) in sorted(all_profiles().items()):
+            kind = tr("built-in") if builtin else tr("yours")
+            print(f"{name:<16} [{kind}] {tr(desc) if desc else ''}")
+        return 0
+    if not args.name:
+        print(tr("a profile name is required"), file=sys.stderr)
+        return 2
+    try:
+        if args.action == "show":
+            print(json.dumps(load_profile(args.name).to_dict(), indent=2))
+        elif args.action == "save":
+            path = save_profile(args.name, options_from_args(args))
+            print(tr("profile saved: {path}", path=path))
+        elif args.action == "delete" and not delete_profile(args.name):
+            print(tr("unknown profile '{name}'", name=args.name), file=sys.stderr)
+            return 1
+    except KeyError:
+        print(tr("unknown profile '{name}'", name=args.name), file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(printable(exc), file=sys.stderr)
+        return 2
+    return 0
 
 
 def cmd_view(args) -> int:
@@ -301,25 +301,14 @@ def cmd_anonymize(args) -> int:
     return 1 if errors else 0
 
 
-def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="medconv", description=tr("Medical imaging viewer and converter."))
-    p.add_argument("--version", action="version", version=f"medconv {__version__}")
-    p.add_argument(
-        "--lang", choices=sorted(LANGUAGES), help=tr("interface language (default: English, or MEDCONV_LANG)")
-    )
-    sub = p.add_subparsers(dest="command", required=True)
+def _slab_text(text: str) -> str:
+    _slab(text)  # validate
+    return text
 
-    def add_inputs(sp):
-        sp.add_argument("inputs", nargs="+", type=Path, help=tr("files or folders"))
-        sp.add_argument("--no-recursive", action="store_true", help=tr("do not descend into subfolders"))
 
-    sp = sub.add_parser("info", help=tr("list series found in the inputs"))
-    add_inputs(sp)
-    sp.set_defaults(func=cmd_info)
-
-    sp = sub.add_parser("convert", help=tr("convert to PNG/JPEG/TIFF/MP4/MKV/GIF"))
-    add_inputs(sp)
-    sp.add_argument("-o", "--output", type=Path, required=True, help=tr("output folder"))
+def add_export_options(sp) -> None:
+    """Export options shared by convert, watch and 'profiles save' (None = not given)."""
+    sp.add_argument("--profile", help=tr("start from this export profile ('medconv profiles list')"))
     sp.add_argument(
         "-f", "--format", action="append", choices=ALL_FORMATS, help=tr("output format, repeatable (default: auto)")
     )
@@ -331,13 +320,12 @@ def build_parser() -> argparse.ArgumentParser:
     g = sp.add_mutually_exclusive_group()
     g.add_argument("--invert", action="store_true", help=tr("force inverted grayscale"))
     g.add_argument("--no-invert", action="store_true", help=tr("ignore MONOCHROME1 inversion"))
-    sp.add_argument("--scale", type=float, default=1.0, help=tr("resize factor (e.g. 4 for small NM images)"))
+    sp.add_argument("--scale", type=float, help=tr("resize factor (e.g. 4 for small NM images)"))
     sp.add_argument("--fps", type=float, help=tr("override frame rate for video output"))
     sp.add_argument(
         "-d",
         "--depth",
         choices=DEPTHS,
-        default="8",
         help=tr(
             "8: windowed 8-bit (default) · 16: windowed, 65536 levels · "
             "full: original values, lossless 16-bit + JSON mapping · float: 32-bit float TIFF"
@@ -346,7 +334,6 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument(
         "--video-codec",
         choices=("auto",) + VIDEO_CODECS,
-        default="auto",
         help=tr(
             "auto (default: h264 for 8-bit, h265 10-bit for depth 16, ffv1 for full) · "
             "h264 · h265 (10-bit MP4) · ffv1 (lossless MKV)"
@@ -370,7 +357,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--colormap", choices=COLORMAPS, help=tr("colour map for grayscale images (8-bit output)"))
     sp.add_argument(
         "--slab",
-        type=_slab,
+        type=_slab_text,
         metavar="MODE:MM",
         help=tr("thick-slab projection of volumes: mip, minip or mean, with thickness in mm or 'all' (e.g. mip:10)"),
     )
@@ -384,7 +371,6 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument(
         "--sheet-tiles",
         type=int,
-        default=30,
         metavar="N",
         help=tr("frames on a contact sheet (formats 'sheet' and 'pdf'); default 30"),
     )
@@ -396,8 +382,50 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument(
         "--no-anonymize", action="store_true", help=tr("keep burned-in text in ultrasound images (default: masked)")
     )
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="medconv", description=tr("Medical imaging viewer and converter."))
+    p.add_argument("--version", action="version", version=f"medconv {__version__}")
+    p.add_argument(
+        "--lang", choices=sorted(LANGUAGES), help=tr("interface language (default: English, or MEDCONV_LANG)")
+    )
+    sub = p.add_subparsers(dest="command", required=True)
+
+    def add_inputs(sp):
+        sp.add_argument("inputs", nargs="+", type=Path, help=tr("files or folders"))
+        sp.add_argument("--no-recursive", action="store_true", help=tr("do not descend into subfolders"))
+
+    sp = sub.add_parser("info", help=tr("list series found in the inputs"))
+    add_inputs(sp)
+    sp.set_defaults(func=cmd_info)
+
+    sp = sub.add_parser("convert", help=tr("convert to PNG/JPEG/TIFF/MP4/MKV/GIF"))
+    add_inputs(sp)
+    sp.add_argument("-o", "--output", type=Path, required=True, help=tr("output folder"))
+    add_export_options(sp)
     sp.add_argument("-v", "--verbose", action="store_true", help=tr("list skipped files"))
     sp.set_defaults(func=cmd_convert)
+
+    sp = sub.add_parser("watch", help=tr("convert new exams arriving in a folder, automatically"))
+    sp.add_argument("input", type=Path, help=tr("folder to watch"))
+    sp.add_argument("-o", "--output", type=Path, required=True, help=tr("output folder"))
+    add_export_options(sp)
+    sp.add_argument("--interval", type=float, default=5.0, help=tr("seconds between checks (default 5)"))
+    sp.add_argument(
+        "--settle",
+        type=float,
+        default=10.0,
+        help=tr("seconds a new file must stay unchanged before it is converted (default 10)"),
+    )
+    sp.add_argument("--once", action="store_true", help=tr("convert what is there now and exit"))
+    sp.set_defaults(func=cmd_watch)
+
+    sp = sub.add_parser("profiles", help=tr("list, show, save or delete export profiles"))
+    sp.add_argument("action", choices=("list", "show", "save", "delete"))
+    sp.add_argument("name", nargs="?", help=tr("profile name"))
+    add_export_options(sp)
+    sp.set_defaults(func=cmd_profiles)
 
     sp = sub.add_parser("view", help=tr("open the desktop player (needs: pip install medconv[gui])"))
     sp.add_argument("inputs", nargs="*", type=Path, help=tr("files or folders to open"))

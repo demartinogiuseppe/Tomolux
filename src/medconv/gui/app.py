@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMainWindow,
@@ -56,6 +57,7 @@ from ..i18n import N_, tr
 from ..loader import load
 from ..masking import AVAILABLE, UNAVAILABLE, normalize_rect, visible
 from ..model import Series
+from ..profiles import ExportOptions, all_profiles, load_profile, save_profile
 from ..reformat import available_planes, reformat
 from ..render import CT_PRESETS, Slab, render_frame, resolve_window, to_pil
 from ..security import safe_name
@@ -369,11 +371,25 @@ class ExportDialog(QDialog):
     def __init__(self, parent: QWidget, n_series: int, start_dir: str, anonymize: bool = True):
         super().__init__(parent)
         self.setWindowTitle(tr("Export"))
+        self.profile_view: ViewOptions | None = None  # colour map / projection from a chosen profile
         form = QFormLayout(self)
+
+        prof_row = QHBoxLayout()
+        self.profile = QComboBox()
+        self.profile.addItem(tr("(custom)"), None)
+        for name, (desc, _opts, _builtin) in sorted(all_profiles().items()):
+            self.profile.addItem(name, name)
+            self.profile.setItemData(self.profile.count() - 1, tr(desc) if desc else "", Qt.ItemDataRole.ToolTipRole)
+        self.profile.currentIndexChanged.connect(self._profile_selected)
+        save = QPushButton(tr("Save as profile…"))
+        save.clicked.connect(self._save_profile)
+        prof_row.addWidget(self.profile, 1)
+        prof_row.addWidget(save)
 
         self.scope_current = QRadioButton(tr("Current series (current plane, window and inversion)"))
         self.scope_all = QRadioButton(tr("All {n} loaded series (each with its stored window)", n=n_series))
         self.scope_current.setChecked(True)
+        form.addRow(tr("Profile"), prof_row)
         box = QGroupBox(tr("What"))
         v = QVBoxLayout(box)
         v.addWidget(self.scope_current)
@@ -482,6 +498,54 @@ class ExportDialog(QDialog):
                 cb.setChecked(False)
         if not any(cb.isChecked() for cb in self.formats.values()):
             self.formats["tiff" if depth == "float" else "png"].setChecked(True)
+
+    def current_options(self) -> ExportOptions:
+        """The dialog's settings as export options (for saving a profile)."""
+        return ExportOptions(
+            formats=self.chosen_formats() or ["auto"],
+            depth=self.depth.currentData(),
+            video_codec=self.codec.currentData(),
+            scale=self.scale.value(),
+            fps=self.fps.value() or None,
+            fix_aspect=self.aspect.isChecked(),
+            annotate=self.annotate.isChecked(),
+            anonymize=self.anonymize.isChecked(),
+        )
+
+    def apply_profile(self, opts: ExportOptions) -> None:
+        auto = opts.formats == ["auto"]
+        self.auto.setChecked(auto)
+        for f, cb in self.formats.items():
+            cb.setChecked(f in opts.formats)
+        self.depth.setCurrentIndex(max(0, self.depth.findData(opts.depth)))
+        self.codec.setCurrentIndex(max(0, self.codec.findData(opts.video_codec)))
+        self.scale.setValue(opts.scale)
+        self.fps.setValue(opts.fps or 0)
+        self.aspect.setChecked(opts.fix_aspect)
+        self.annotate.setChecked(opts.annotate)
+        self.anonymize.setChecked(opts.anonymize)
+        self.profile_view = ViewOptions(opts.colormap, Slab.parse(opts.slab) if opts.slab else None, opts.overlays)
+
+    def _profile_selected(self) -> None:
+        name = self.profile.currentData()
+        self.profile_view = None
+        if name:
+            self.apply_profile(load_profile(name))
+
+    def _save_profile(self) -> None:
+        name, ok = QInputDialog.getText(self, tr("Save as profile…"), tr("Profile name (letters, digits, - and _):"))
+        if not ok or not name.strip():
+            return
+        try:
+            save_profile(name.strip(), self.current_options())
+        except ValueError as exc:
+            _message(self, QMessageBox.Icon.Warning, str(exc))
+            return
+        if self.profile.findData(name.strip()) < 0:
+            self.profile.addItem(name.strip(), name.strip())
+        self.profile.blockSignals(True)
+        self.profile.setCurrentIndex(self.profile.findData(name.strip()))
+        self.profile.blockSignals(False)
 
     def chosen_formats(self) -> list[str]:
         if self.auto.isChecked():
@@ -1330,9 +1394,9 @@ class MainWindow(QMainWindow):
                 return
         jobs: list[tuple]
         if dlg.scope_current.isChecked():
-            jobs = [(self.current, self.state.window, self.state.invert, self.state.view_options())]
+            jobs = [(self.current, self.state.window, self.state.invert, dlg.profile_view or self.state.view_options())]
         else:
-            jobs = [(s, None, None) for s in self.series]
+            jobs = [(s, None, None, dlg.profile_view) for s in self.series]
         self.run_export(jobs, fmts, out, opts)
 
     def run_export(self, jobs, fmts, out: Path, opts: dict, wait: bool = False) -> None:

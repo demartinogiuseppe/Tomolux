@@ -118,6 +118,42 @@ medconv anonymize exam/ -o anon/ --dates shift --keep-characteristics   # resear
 medconv anonymize head_ct/ -o anon/ --deface         # experimental face removal
 ```
 
+### Profiles and watch folder
+
+**Profiles** are named sets of export options.
+
+| Profile | Content |
+|---|---|
+| `teaching` | PNG + MP4 with scale bar and orientation, anonymized |
+| `slides` | PNG enlarged 2×, annotated |
+| `contact-sheet` | one overview page per series (PNG + PDF) |
+| `archive` | lossless 16-bit PNG + MKV + JSON |
+| `analysis` | exact float TIFF, no resampling |
+| `pacs` | DICOM Secondary Capture, anonymized |
+
+```bash
+medconv convert exam/ -o out/ --profile teaching           # a profile...
+medconv convert exam/ -o out/ --profile archive -f tiff    # ...with options on top
+medconv profiles save mine -f png -f pdf --annotate -w lung
+medconv profiles list | show mine | delete mine
+```
+
+Your profiles are JSON files in the configuration folder (`%APPDATA%\medconv`,
+`~/Library/Application Support/medconv`, `~/.config/medconv`; `MEDCONV_CONFIG_DIR`
+overrides it). In the player's export dialog you can pick a profile or *Save as profile…*.
+
+The **watch folder** converts new exams automatically:
+
+```bash
+medconv watch /path/to/inbox -o /path/to/converted --profile teaching
+```
+
+- **New files**: converted once they have not changed for `--settle` seconds (default 10),
+  so an exam still being copied is never processed half-way.
+- **Memory of past work**: `.medconv_watch.json` in the output folder records what has been
+  processed, as hashes, never as paths.
+- **One-off runs**: `--once` converts what is there now and exits, which suits a scheduled task.
+
 ### Bit depth (`-d`)
 
 CT and MR store 12–16 bits per pixel (e.g. the whole Hounsfield scale), screens and
