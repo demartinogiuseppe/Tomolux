@@ -1,0 +1,66 @@
+# Checklist di prova prima di una release
+
+Da seguire a mano su un computer vero (con schermo), con la build dell'app per quel
+sistema. Tempo indicativo: 45 minuti. Annota per ogni punto **OK / problema** e, per i
+problemi, il messaggio esatto e l'output di `medconv selftest`.
+
+Usa esami **tuoi** o di persone che hanno acconsentito, e lasciali fuori dalla repo.
+Se qualcosa va storto non mandare il file: manda la descrizione (`medconv info CARTELLA`
+non mostra dati del paziente).
+
+## 0. Preparazione
+- [ ] Scarica l'archivio della build dalla pagina *Actions → build* (o dalla release) e scompattalo.
+- [ ] `medconv selftest` stampa `all checks passed`.
+- [ ] Avvia `medconv-view`: la finestra si apre senza errori, in inglese.
+- [ ] *Settings → Language → Italiano*: l'interfaccia passa in italiano; riavvia e resta in italiano.
+
+## 1. Un CD o DVD di un ospedale
+- [ ] *Apri cartella* sulla radice del disco (dove c'è `DICOMDIR`): compaiono gli studi, non i file del viewer del CD.
+- [ ] Il caricamento mostra l'avanzamento e non blocca la finestra.
+- [ ] Nell'albero non compaiono nomi del paziente; i metadati tecnici non mostrano nome, data di nascita, ID.
+- [ ] *Tag DICOM* (Ctrl+T): i dati identificativi sono nascosti finché non scegli *Mostra dati del paziente*.
+
+## 2. Guardare le immagini
+- [ ] TC o RM: rotella, frecce, PgSu/PgGiù scorrono le fette; lo slider e l'anteprima al passaggio del mouse funzionano.
+- [ ] Finestra/livello con il tasto destro; i preset TC (polmone, osso, …) cambiano l'immagine.
+- [ ] *Piano*: coronale e sagittale hanno proporzioni corrette (non schiacciate).
+- [ ] Layout MPR (Ctrl+3): un clic in una vista sposta il mirino nelle altre.
+- [ ] Confronto (Ctrl+2) con un altro esame: lo scorrimento è sincronizzato.
+- [ ] Zoom con Ctrl+rotella, spostamento con trascinamento, doppio clic per adattare.
+- [ ] Su uno schermo ad alta risoluzione (Retina/4K) testi e icone sono nitidi.
+- [ ] Con il tema scuro del sistema l'interfaccia resta leggibile.
+- [ ] Trascina una cartella sulla finestra: si apre.
+
+## 3. Ecografia (il punto più importante per la privacy)
+- [ ] Un'ecografia con nome/data stampati in alto: nel player l'intestazione è **nera** e il pannello dice *Testo impresso: nascosto*.
+- [ ] *Impostazioni → Mostra il testo impresso nel visualizzatore*: il testo ricompare; rimetti l'opzione com'era.
+- [ ] Un'ecocardio o una clip: Play/Pausa/indietro, velocità, loop.
+- [ ] Un'ecografia **senza** regioni (la barra di stato lo segnala): *Maschera area* (M), disegna un rettangolo sul testo; *Applica queste maschere a tutte le serie della stessa dimensione* (menu del pulsante).
+- [ ] Esporta in PNG e MP4: apri i file e **controlla a occhio** che il testo non ci sia.
+
+## 4. Esportazione
+- [ ] *Esporta…* con le impostazioni predefinite: PNG/MP4 nella cartella scelta, nomi senza dati del paziente.
+- [ ] Profilo **teaching** su un esame misto: video solo per clip e volumi.
+- [ ] MP4 si apre in PowerPoint/Keynote e nel lettore di sistema.
+- [ ] Una PET o scintigrafia: si apre in *hot iron*; l'esportazione PNG è ingrandita (non 128 px).
+- [ ] *Salva fotogramma* salva esattamente ciò che vedi (finestra, mappa colori, maschere).
+- [ ] Profilo **archive** su una TC: PNG a 16 bit + `.json`; ImageJ/Fiji li apre.
+
+## 5. Anonimizzazione DICOM
+- [ ] *Anonimizza…* su un esame: i file prodotti si aprono in un altro viewer (es. Horos, RadiAnt, Weasis).
+- [ ] Nel viewer esterno: nome = `ANON-…`, date assenti, ecografie senza testo impresso.
+- [ ] Gli originali non sono stati modificati (data di modifica invariata).
+- [ ] `anonymization_log.csv` non contiene nomi né percorsi.
+
+## 6. Riga di comando
+- [ ] `medconv info CARTELLA` elenca le serie.
+- [ ] `medconv convert CARTELLA -o out --profile slides` produce PNG ingranditi con barra di scala.
+- [ ] `medconv watch ARRIVI -o out --once` converte un esame copiato nella cartella.
+
+## 7. Robustezza
+- [ ] Apri una cartella con file non medici (foto, PDF, ZIP): vengono ignorati senza errori.
+- [ ] Apri un esame molto grande (oltre 1000 fette): la finestra resta reattiva; MPR entro pochi secondi.
+- [ ] Chiudi l'app durante un'esportazione lunga: nessun processo resta attivo.
+
+Se tutti i punti sono OK su Windows, macOS e (se ti serve) Linux, la build è pronta
+per la fase di distribuzione.

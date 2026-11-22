@@ -382,3 +382,4 @@ first, middle and last frame, and flags entries that became much slower. Snapsho
 image data: never commit them.
 
 User manual: [English](docs/manual/en.md) · [Italiano](docs/manual/it.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+Manual acceptance test before a release: [docs/RELEASE_CHECKLIST.it.md](docs/RELEASE_CHECKLIST.it.md) (Italian).
