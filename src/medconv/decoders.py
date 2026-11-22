@@ -94,6 +94,35 @@ def _libjpeg_turbo_applies(ds: Dataset, ts) -> bool:
     return str(ts) in JPEG_LOSSLESS
 
 
+def jpeg_frame_size(data: bytes) -> tuple[int, int]:
+    """(rows, columns) from the frame header (SOF) of a JPEG stream, without decoding it.
+
+    Lets the caller reject a stream whose header promises a huge image before the decoder
+    allocates memory for it. Raises ValueError when no frame header is found.
+    """
+    i, n = 2, len(data)
+    if data[:2] != b"\xff\xd8":
+        raise ValueError("not a JPEG stream")
+    while i + 4 <= n:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        marker = data[i + 1]
+        if marker == 0xFF:  # fill byte
+            i += 1
+            continue
+        if marker in (0x01, 0xD8) or 0xD0 <= marker <= 0xD7:  # no length field
+            i += 2
+            continue
+        length = int.from_bytes(data[i + 2 : i + 4], "big")
+        if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC) and i + 9 <= n:
+            return int.from_bytes(data[i + 5 : i + 7], "big"), int.from_bytes(data[i + 7 : i + 9], "big")
+        if marker == 0xD9 or length < 2:
+            break
+        i += 2 + length
+    raise ValueError("no JPEG frame header")
+
+
 def _libjpeg_turbo(ds: Dataset) -> np.ndarray:
     """Decode grayscale 12-bit or lossless JPEG frames like ``ds.pixel_array`` would.
 
@@ -112,6 +141,9 @@ def _libjpeg_turbo(ds: Dataset) -> np.ndarray:
     for i, fragment in enumerate(generate_frames(ds.PixelData, number_of_frames=nframes)):
         if i >= nframes:
             break
+        h, w = jpeg_frame_size(bytes(fragment))
+        if w != cols or h not in (rows, 0):  # height 0: given later in a DNL marker
+            raise ValueError(f"frame {i}: JPEG header says {h}x{w}, the dataset {rows}x{cols}")
         frame = np.asarray(jpeg8_decode(fragment))
         if frame.shape != (rows, cols):
             raise ValueError(f"frame {i}: {frame.shape} instead of {(rows, cols)}")

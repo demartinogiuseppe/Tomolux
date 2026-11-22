@@ -56,6 +56,22 @@ the next file. The inputs are kept as regression tests (`tests/data/fuzz/`). The
 standalone apps call `multiprocessing.freeze_support()`, and `medconv selftest` checks
 that the worker starts inside the bundle.
 
+## Review of 22 November 2026 (licence-clean apps)
+
+- **libjpeg-turbo path** (12-bit and lossless JPEG through imagecodecs): the JPEG frame
+  header is read before decoding and must match the dataset's Rows/Columns, so a stream
+  that promises a huge image is rejected before the decoder allocates memory for it.
+  Fuzz corpus extended with 12-bit lossy and lossless seeds.
+- **ffmpeg** is now built from source with `--disable-network --disable-autodetect`: only
+  native codecs plus x264/x265, no network protocols at all (on top of the
+  `-protocol_whitelist file,pipe` and the demuxer whitelist medconv passes).
+- **Licence tooling** (`packaging/fetch_third_party.py`, CI only) never writes archive
+  members outside its output folder (no `..` or absolute paths).
+- **End-to-end check of every built app** in CI (`tools/e2e_app.py`): conversions,
+  lossless round trip, burned-in text removal and anonymization are verified with the
+  executable that is shipped, not only with the source tree.
+- `pip-audit`: no known vulnerabilities in the Python dependencies.
+
 ## Residual risks
 
 - **Native decoders** (OpenJPEG, GDCM, CharLS, libjpeg, ffmpeg, Qt) are written in C/C++.
@@ -67,8 +83,11 @@ that the worker starts inside the bundle.
 - **Deflated DICOM** (transfer syntax 1.2.840.10008.1.2.1.99) is inflated fully by pydicom,
   so a small file can still use a lot of memory before the pixel-size check runs.
   This is denial of service only.
-- **Dependencies are not pinned with hashes.** Before distributing a packaged build,
-  generate a lock file with hashes (e.g. `pip-compile --generate-hashes`).
+- **OpenSSL 1.1.1 inside the python-gdcm wheels.** That OpenSSL version is out of support
+  and has known vulnerabilities. GDCM uses it only for DICOM encryption (CMS), which medconv
+  never calls, and GDCM itself runs in a separate worker process; network code is not
+  involved. It goes away when python-gdcm ships wheels with a current OpenSSL.
+- **Dependencies are pinned by version** (`packaging/constraints.txt`) but not by hash.
 
 ## Reporting
 

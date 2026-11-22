@@ -106,6 +106,14 @@ jobs:
           find dist -type f -path "*/ffmpeg/ffmpeg*" | grep -q . || { echo "::error::source-built ffmpeg missing"; exit 1; }
           if find dist -path "*imageio_ffmpeg/binaries/ffmpeg*" | grep -q .; then echo "::error::imageio-ffmpeg binary bundled"; exit 1; fi
           if find dist -iname "_libjpeg*" | grep -q .; then echo "::error::GPL libjpeg bundled"; exit 1; fi
+      - name: End-to-end conversions with the built app
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then BIN=dist/medconv.app/Contents/MacOS; else BIN=dist/medconv; fi
+          EXE="$BIN/medconv"; [ "$RUNNER_OS" = "Windows" ] && EXE="$BIN/medconv.exe"
+          python tools/e2e_app.py "$EXE"
           if [ "$RUNNER_OS" = "Windows" ]; then
             # the player is a windowed program: check its exit code
             powershell -Command "\$p = Start-Process -FilePath '$BIN/medconv-view.exe' -ArgumentList '--self-test' -Wait -PassThru; exit \$p.ExitCode"

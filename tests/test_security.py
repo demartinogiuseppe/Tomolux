@@ -166,3 +166,33 @@ def test_memory_limit(monkeypatch, us_cine):
 def test_printable_strips_terminal_escapes():
     assert printable("ok\x1b]0;pwned\x07name") == "ok?]0;pwned?name"
     assert printable("line1\nline2\ttab") == "line1\nline2\ttab"
+
+
+def test_jpeg_header_is_checked_before_decoding(tmp_path):
+    """A 12-bit JPEG whose header promises a huge image is rejected before it is decoded."""
+    imagecodecs = pytest.importorskip("imagecodecs")
+    import numpy as np
+    import pydicom
+    from pydicom.encaps import encapsulate
+    from pydicom.uid import CTImageStorage, JPEGLosslessSV1
+
+    from medconv.decoders import _libjpeg_turbo, jpeg_frame_size
+
+    from .conftest import base_dataset
+
+    img = (np.arange(32 * 40) % 4096).astype(np.uint16).reshape(32, 40)
+    stream = bytearray(imagecodecs.jpeg8_encode(img, lossless=True, bitspersample=12))
+    assert jpeg_frame_size(bytes(stream)) == (32, 40)
+    sof = bytes(stream).index(b"\xff\xc3")
+    stream[sof + 5 : sof + 9] = (60000).to_bytes(2, "big") + (60000).to_bytes(2, "big")  # 60000 x 60000
+    ds = base_dataset(CTImageStorage, "CT", ts=JPEGLosslessSV1)
+    ds.Rows, ds.Columns = 32, 40
+    ds.SamplesPerPixel, ds.PhotometricInterpretation = 1, "MONOCHROME2"
+    ds.BitsAllocated, ds.BitsStored, ds.HighBit, ds.PixelRepresentation = 16, 12, 11, 0
+    ds.PixelData = encapsulate([bytes(stream)])
+    ds["PixelData"].is_undefined_length = True
+    ds.save_as(tmp_path / "big.dcm", enforce_file_format=True)
+    with pytest.raises(ValueError, match="JPEG header says 60000x60000"):
+        _libjpeg_turbo(pydicom.dcmread(tmp_path / "big.dcm"))
+    with pytest.raises(ValueError):
+        jpeg_frame_size(b"\xff\xd8\xff\xd9")

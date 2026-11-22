@@ -61,6 +61,8 @@ def licence_files(tar: tarfile.TarFile, dest: Path, keep=lambda path: True) -> i
         name = member.name.split("/", 1)[-1]  # drop the top folder
         if not member.isfile() or not keep(name) or not LICENSE_FILE.match(Path(name).name):
             continue
+        if name.startswith(("/", "\\")) or ".." in Path(name).parts:  # never write outside dest
+            continue
         data = tar.extractfile(member)
         if data is None:
             continue
