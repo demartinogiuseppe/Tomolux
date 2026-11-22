@@ -132,3 +132,31 @@ def test_cli_defaults(us_with_text, tmp_path, capsys):
     assert np.asarray(Image.open(png).convert("RGB"))[2, 40].max() == 250
     assert main(["anonymize", str(us_with_text), "-o", str(tmp_path / "e")]) == 0
     assert "burned-in text removed" in capsys.readouterr().out
+
+
+def test_stills_with_different_layouts_are_not_stacked(tmp_path):
+    """Single-frame stills of one series are stacked only when their masking is the same.
+
+    The second layout has text where the first layout's image region is: if the two were
+    stacked, the masking of the first image would leave that text visible.
+    """
+    from pydicom.uid import UltrasoundImageStorage, generate_uid
+
+    series_uid = generate_uid()
+    layouts = {"a": (10, 12, 69, 51), "b": (10, 30, 69, 59)}
+    for n, (name, region) in enumerate([("a", 0), ("b", 1), ("a", 2), ("b", 3)]):
+        ds = base_dataset(UltrasoundImageStorage, "US", series_uid)
+        x0, y0, x1, y1 = layouts[name]
+        img = np.full((60, 80), 250, np.uint8)  # 'text' everywhere ...
+        img[y0 : y1 + 1, x0 : x1 + 1] = 100  # ... except inside this image's region
+        ds.set_pixel_data(img, "MONOCHROME2", 8)
+        ds.InstanceNumber = region
+        add_us_regions(ds, [layouts[name]])
+        ds.save_as(tmp_path / f"{n}.dcm", enforce_file_format=True)
+    series, _ = load([tmp_path])
+    assert sorted(s.num_frames for s in series) == [2, 2]
+    for s in series:
+        assert s.mask_status == AVAILABLE
+        for i in range(s.num_frames):
+            shown = render_frame(s, i, mask=True)
+            assert shown.max() <= 100  # no 'text' left in any frame

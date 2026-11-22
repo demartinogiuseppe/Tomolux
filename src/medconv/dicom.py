@@ -407,6 +407,23 @@ def _stack_key(ds: Dataset, path: Path):
     return (0, pos, inst) if pos is not None else (1, inst, str(path))
 
 
+def _mask_signature(ds: Dataset) -> tuple:
+    """What decides the masking of an image: images that differ here are never stacked together.
+
+    The masking of a stack is taken from its first image, so stills of one series with different
+    screen layouts (ultrasound regions) or burned-in flags must stay in separate stacks, or text
+    outside the first image's regions could be shown or exported.
+    """
+    regions = tuple(
+        tuple(
+            str(item.get(key))
+            for key in ("RegionLocationMinX0", "RegionLocationMinY0", "RegionLocationMaxX1", "RegionLocationMaxY1")
+        )
+        for item in ds.get("SequenceOfUltrasoundRegions", [])
+    )
+    return regions, str(ds.get("BurnedInAnnotation", "") or "").upper()
+
+
 Progress = Callable[[str, int, int], None]  # (stage, done, total)
 
 
@@ -514,7 +531,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
         if multi or not uid or _int(hdr, "SamplesPerPixel", 1) != 1:
             singles.append(p)
         else:
-            groups[(str(uid), int(hdr.Rows), int(hdr.Columns))].append((p, hdr))
+            groups[(str(uid), int(hdr.Rows), int(hdr.Columns), _mask_signature(hdr))].append((p, hdr))
 
     jobs = len(singles) + len(groups)
     done = 0
@@ -528,7 +545,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
             warnings.warn(f"skipping {p.name}: {exc}", stacklevel=2)
 
     lazy_limit = lazy_threshold_bytes()
-    for (uid, rows, cols), members in groups.items():
+    for (uid, rows, cols, _sig), members in groups.items():
         done += 1
         report(N_("Loading images"), done, jobs)
         if len(members) == 1:

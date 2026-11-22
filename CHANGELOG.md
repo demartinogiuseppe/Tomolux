@@ -30,6 +30,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Code quality**: ruff, mypy and pip-audit in CI, Dependabot, SBOM in app builds.
 
 ### Fixed
+- Single-frame images of one series were stacked by size alone, and the stack used the
+  ultrasound regions of its first image: stills with a different screen layout could keep
+  burned-in text visible. Images are now stacked only when their regions and burned-in
+  flag match (found testing real ultrasound exams from NCI IDC).
 - Malformed JPEG-LS / JPEG 2000 data could make the GDCM decoder abort the whole process
   (found by fuzzing). GDCM now runs in a separate worker process; a crash there rejects
   the file with an error and the application keeps running.
