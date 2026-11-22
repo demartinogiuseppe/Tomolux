@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -45,6 +46,7 @@ class Series:
     burned_in_risk: bool = False
     keep_regions: list[tuple[int, int, int, int]] | None = None  # ultrasound image areas
     hide_regions: list[tuple[int, int, int, int]] = field(default_factory=list)  # manual masks
+    overlay_fn: Callable[[int], np.ndarray | None] | None = None  # DICOM overlay plane of a frame
     mask_status: str = "not_needed"  # see medconv.masking
     mask_reason: str = ""
     video_file: Path | None = None

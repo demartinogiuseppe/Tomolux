@@ -9,12 +9,13 @@ import warnings
 from pathlib import Path
 
 from . import __version__
-from .export import ALL_FORMATS, DEPTHS, export_series
+from .colormaps import COLORMAPS
+from .export import ALL_FORMATS, DEPTHS, ViewOptions, export_series
 from .i18n import LANGUAGES, N_, env_language, set_language, tr
 from .loader import collect_files, load
 from .masking import AVAILABLE, UNAVAILABLE, normalize_rect, parse_rect
 from .reformat import PLANES, available_planes, reformat
-from .render import CT_PRESETS, WINDOW_MODES
+from .render import CT_PRESETS, WINDOW_MODES, Slab
 from .security import printable
 from .video import VIDEO_CODECS
 
@@ -79,6 +80,13 @@ def cmd_info(args) -> int:
         print(tr("no image series found"), file=sys.stderr)
         return 1
     return 0
+
+
+def _slab(text: str):
+    try:
+        return Slab.parse(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
 def _rect(text: str):
@@ -151,6 +159,7 @@ def cmd_convert(args) -> int:
                 fix_aspect=not args.no_aspect,
                 depth=args.depth,
                 annotations=args.annotate,
+                view=ViewOptions(args.colormap, args.slab, args.overlays),
                 sheet_tiles=args.sheet_tiles,
                 video_codec=args.video_codec,
                 notes=notes,
@@ -330,6 +339,14 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="X0,Y0,X1,Y1",
         help=tr("black out this rectangle (pixels, inclusive) in every image; repeatable"),
     )
+    sp.add_argument("--colormap", choices=COLORMAPS, help=tr("colour map for grayscale images (8-bit output)"))
+    sp.add_argument(
+        "--slab",
+        type=_slab,
+        metavar="MODE:MM",
+        help=tr("thick-slab projection of volumes: mip, minip or mean, with thickness in mm or 'all' (e.g. mip:10)"),
+    )
+    sp.add_argument("--overlays", action="store_true", help=tr("draw DICOM overlay graphics (they may contain text)"))
     sp.add_argument(
         "-a",
         "--annotate",

@@ -15,7 +15,7 @@ from .i18n import tr
 from .lazy import frame_min_max
 from .masking import UNAVAILABLE, mask_pixels
 from .model import Series
-from .render import encode_full_range, full_range_encoding, render_frame, resolve_window, to_pil
+from .render import Slab, encode_full_range, full_range_encoding, project, render_frame, resolve_window, to_pil
 from .security import output_path, safe_name
 from .sheets import contact_sheet
 from .video import CODEC_EXT, VideoWriter, iter_video_frames, transcode_to_mp4
@@ -113,6 +113,7 @@ def export_series(
     anonymize: bool = True,
     annotations: bool = False,
     sheet_tiles: int = 30,
+    view: ViewOptions | None = None,
 ) -> list[Path]:
     """Export ``series`` into ``outdir``; returns written paths. See ``plan_export`` for depths.
 
@@ -160,8 +161,20 @@ def export_series(
 
     sheet_fmts = [f for f in fmts if f in SHEET_FORMATS]
     if sheet_fmts:
+        v = view or ViewOptions()
         written += contact_sheet(
-            series, outdir, label, sheet_fmts, window, invert, mask, sheet_tiles, orientation=annotations
+            series,
+            outdir,
+            label,
+            sheet_fmts,
+            window,
+            invert,
+            mask,
+            sheet_tiles,
+            orientation=annotations,
+            colormap=v.colormap,
+            slab=v.slab,
+            overlays=v.overlays,
         )
         fmts = [f for f in fmts if f not in SHEET_FORMATS]
         if not fmts:
@@ -179,7 +192,10 @@ def export_series(
                 )
             )
 
-    images, mapping = _iter_images(series, window, invert, scale, fix_aspect, depth, mask)
+    view = view or ViewOptions()
+    if view.colormap not in (None, "gray") and depth != "8" and notes is not None:
+        notes.append(tr("{label}: colour maps are only applied to 8-bit output", label=series.label))
+    images, mapping = _iter_images(series, window, invert, scale, fix_aspect, depth, mask, view)
     if annotations:
         if depth == "8":
             images = _annotated(images, output_mm_per_px(series, scale, fix_aspect), orientation_labels(series))
@@ -203,11 +219,21 @@ def _annotated(images, mm_per_px, labels):
         yield annotate(im, mm_per_px, labels)
 
 
-def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool, depth: str = "8", mask: bool = False):
+def _iter_images(
+    series: Series,
+    window,
+    invert,
+    scale: float,
+    fix_aspect: bool,
+    depth: str = "8",
+    mask: bool = False,
+    view: ViewOptions | None = None,
+):
     """(frames generator, value mapping). Video is streamed from disk.
 
     Masking happens before any resampling, on the original pixel grid of the regions.
     """
+    view = view or ViewOptions()
 
     def masked(arr, fill=0):
         return mask_pixels(arr, series.keep_regions, series.hide_regions, fill) if mask else arr
@@ -216,48 +242,78 @@ def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool,
         gen = (to_pil(masked(f), series.pixel_aspect, scale, fix_aspect) for f in iter_video_frames(series.video_file))
         return gen, {}
     frames = series.ensure_decoded()
+    slab = view.slab if view.slab is not None and not series.is_color else None
+    indices = view.indices(series)
+
+    def data(i: int):
+        return project(series, i, slab) if slab is not None else frames[i]
+
+    projection = {"projection": slab.mode, "slab_mm": slab.thickness_mm or "all"} if slab else {}
     if depth == "full":
         slope, intercept = full_range_encoding(series)
-        mapping = {
+        mapping: dict[str, object] = {
             "encoding": "value = pixel * slope + intercept",
             "slope": slope,
             "intercept": intercept,
-            "lossless": slope == 1.0,
+            "lossless": slope == 1.0 and (slab is None or slab.mode != "mean"),
+            **projection,
         }
         gen = (
-            to_pil(masked(encode_full_range(frames[i], slope, intercept)), series.pixel_aspect, scale, fix_aspect)
-            for i in range(series.num_frames)
+            to_pil(masked(encode_full_range(data(i), slope, intercept)), series.pixel_aspect, scale, fix_aspect)
+            for i in indices
         )
         if mask:
             mapping["burned_in_text_masked"] = True
         return gen, mapping
     if depth == "float":
         low = frame_min_max(series.frames)[0]
-        gen = (
-            Image.fromarray(np.ascontiguousarray(masked(frames[i], low), dtype=np.float32))
-            for i in range(series.num_frames)
-        )
+        gen = (Image.fromarray(np.ascontiguousarray(masked(data(i), low), dtype=np.float32)) for i in indices)
         return gen, {
             "encoding": "value = pixel (32-bit float, original units)",
             "slope": 1.0,
             "intercept": 0.0,
-            "lossless": True,
+            "lossless": slab is None or slab.mode != "mean",
+            **projection,
         }
     win = resolve_window(series, window)
     bits = 16 if depth == "16" else 8
-    mapping = {}
+    mapping = dict(projection)
     if bits == 16 and win is not None:
         c, w = win
-        mapping = {
-            "encoding": "windowed: pixel 0 = value <= C-W/2, 65535 = value >= C+W/2",
-            "window_center": c,
-            "window_width": w,
-        }
+        mapping.update(
+            {
+                "encoding": "windowed: pixel 0 = value <= C-W/2, 65535 = value >= C+W/2",
+                "window_center": c,
+                "window_width": w,
+            }
+        )
     gen = (
-        to_pil(render_frame(series, i, win, invert, depth=bits, mask=mask), series.pixel_aspect, scale, fix_aspect)
-        for i in range(series.num_frames)
+        to_pil(
+            render_frame(
+                series, i, win, invert, depth=bits, mask=mask, colormap=view.colormap, slab=slab, overlays=view.overlays
+            ),
+            series.pixel_aspect,
+            scale,
+            fix_aspect,
+        )
+        for i in indices
     )
     return gen, mapping
+
+
+@dataclass
+class ViewOptions:
+    """Display options that exports can reproduce: colour map, slab projection, overlays."""
+
+    colormap: str | None = None
+    slab: Slab | None = None
+    overlays: bool = False
+
+    def indices(self, series: Series) -> list[int]:
+        """A whole-volume projection is a single image (taken at the middle slice)."""
+        if self.slab is not None and self.slab.thickness_mm is None and not series.is_color:
+            return [series.num_frames // 2]
+        return list(range(series.num_frames))
 
 
 def _write_sidecar(

@@ -142,6 +142,20 @@ Video codecs (`--video-codec`):
 
 `auto` picks the right one for the depth.
 
+### Colour maps, projections, overlays
+
+- **Colour maps** for grayscale data (NM, PET, parametric maps): `gray`, `hot`, `hot iron`,
+  `viridis`, `rainbow`. Applied after the window; 8-bit output only. `--colormap hot`.
+- **Thick-slab projections** for volumes: MIP (e.g. CT angiography), MinIP (airways) and
+  average, over a thickness in mm or the whole volume. `--slab mip:10`, `--slab minip:all`.
+  The whole-volume projection is a single image. In the player, choose it under
+  *Projection*. Lossless `full`/`float` exports project the original values and record it in
+  the JSON.
+- **DICOM overlays** (60xx graphics planes) are drawn only on request (`--overlays`, or
+  *DICOM overlays* in the player), because they can contain text. Masks are applied on top.
+- The player remembers these choices per series, and exporting the current series
+  reproduces them.
+
 ### Annotations and contact sheets
 
 - `--annotate` (or *Add scale bar and orientation letters* in the player's export dialog)

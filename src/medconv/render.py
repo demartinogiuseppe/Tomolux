@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 from PIL import Image
 
+from .colormaps import apply_colormap
 from .lazy import frame_min_max, sample_frames
 from .masking import mask_pixels
 from .model import Series
@@ -70,6 +73,62 @@ def apply_window(values: np.ndarray, center: float, width: float, depth: int = 8
     return np.clip(np.rint(out) if depth != 8 else out, 0, top).astype(np.uint8 if depth == 8 else np.uint16)
 
 
+PROJECTIONS = ("none", "mip", "minip", "mean")
+
+
+@dataclass(frozen=True)
+class Slab:
+    """Thick-slab projection around a slice: MIP, MinIP or average.
+
+    ``thickness_mm`` None means the whole volume (a single projection image).
+    """
+
+    mode: str = "mip"
+    thickness_mm: float | None = 10.0
+
+    @staticmethod
+    def parse(text: str) -> Slab:
+        """'mip:10' (mm), 'minip:all', 'mean:5'."""
+        mode, _, thick = text.partition(":")
+        mode = mode.strip().lower()
+        if mode not in PROJECTIONS[1:]:
+            raise ValueError(f"projection must be one of {', '.join(PROJECTIONS[1:])}")
+        if thick.strip().lower() in ("", "all"):
+            return Slab(mode, None)
+        value = float(thick)
+        if value <= 0:
+            raise ValueError("slab thickness must be positive")
+        return Slab(mode, value)
+
+
+def slab_range(series: Series, index: int, slab: Slab) -> tuple[int, int]:
+    """[first, last] slice indices covered by ``slab`` around ``index``."""
+    n = series.num_frames
+    if slab.thickness_mm is None:
+        return 0, n - 1
+    step = series.spacing[0] if series.spacing and series.spacing[0] > 0 else 1.0
+    count = max(1, int(round(slab.thickness_mm / step)))
+    first = max(0, index - count // 2)
+    return first, min(n - 1, first + count - 1)
+
+
+def project(series: Series, index: int, slab: Slab) -> np.ndarray:
+    frames = series.ensure_decoded()
+    first, last = slab_range(series, index, slab)
+    out = np.array(frames[first], dtype=np.float32)
+    for i in range(first + 1, last + 1):  # one slice at a time: works for lazy stacks too
+        f = frames[i]
+        if slab.mode == "mip":
+            np.maximum(out, f, out=out)
+        elif slab.mode == "minip":
+            np.minimum(out, f, out=out)
+        else:
+            out += f
+    if slab.mode == "mean":
+        out /= last - first + 1
+    return out
+
+
 def render_frame(
     series: Series,
     index: int,
@@ -77,16 +136,20 @@ def render_frame(
     invert: bool | None = None,
     depth: int = 8,
     mask: bool = False,
+    colormap: str | None = None,
+    slab: Slab | None = None,
+    overlays: bool = False,
 ) -> np.ndarray:
-    """One windowed frame: uint8 (depth 8) or uint16 (depth 16); color frames are always uint8.
+    """One display frame: uint8 (depth 8) or uint16 (depth 16); colour frames are uint8 RGB.
 
-    ``mask``: black out everything outside the ultrasound image regions (burned-in text).
+    Order: projection (``slab``), window, inversion, ``colormap`` (8-bit only), DICOM
+    ``overlays`` and finally ``mask`` (burned-in text), so masks always win.
     """
     frames = series.ensure_decoded()
-    frame = frames[index]
     if series.is_color:
-        img = frame
+        img = frames[index]
     else:
+        frame = project(series, index, slab) if slab is not None and slab.mode != "none" else frames[index]
         if window is None:
             window = resolve_window(series, None)
         assert window is not None  # grayscale series always get a window
@@ -94,6 +157,13 @@ def render_frame(
         img = apply_window(frame, center, width, depth=depth)
         if series.invert if invert is None else invert:
             img = np.iinfo(img.dtype).max - img
+        if colormap and colormap != "gray" and depth == 8:
+            img = apply_colormap(img, colormap)
+    if overlays and series.overlay_fn is not None:
+        plane = series.overlay_fn(index)
+        if plane is not None and plane.shape == img.shape[:2]:
+            img = img.copy()
+            img[plane] = (255, 255, 0) if img.ndim == 3 else np.iinfo(img.dtype).max
     if mask and series.can_mask:
         img = mask_pixels(img, series.keep_regions, series.hide_regions, 0)
     return img

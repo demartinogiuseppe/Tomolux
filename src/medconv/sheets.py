@@ -26,8 +26,8 @@ def sheet_indices(n: int, tiles: int) -> list[int]:
     return sorted({int(round(v)) for v in np.linspace(0, n - 1, k)})
 
 
-def _tile(series: Series, index: int, win, invert, mask: bool, size: int, labels) -> Image.Image:
-    pix = render_frame(series, index, win, invert, mask=mask)
+def _tile(series: Series, index: int, win, invert, mask: bool, size: int, labels, extra) -> Image.Image:
+    pix = render_frame(series, index, win, invert, mask=mask, **extra)
     img = to_pil(pix, series.pixel_aspect).convert("RGB")
     img.thumbnail((size, size), Image.Resampling.LANCZOS)
     if labels:
@@ -65,13 +65,17 @@ def contact_sheet(
     tiles: int = 30,
     tile_size: int = 256,
     orientation: bool = False,
+    colormap: str | None = None,
+    slab=None,
+    overlays: bool = False,
 ) -> list[Path]:
     """Write ``label_sheet.png`` and/or ``label_sheet.pdf``; returns the paths."""
     series.ensure_decoded()
     win = resolve_window(series, window)
     indices = sheet_indices(series.num_frames, tiles)
     labels = orientation_labels(series) if orientation else None
-    images = [_tile(series, i, win, invert, mask, tile_size, labels) for i in indices]
+    extra = {"colormap": colormap, "slab": slab if not series.is_color else None, "overlays": overlays}
+    images = [_tile(series, i, win, invert, mask, tile_size, labels, extra) for i in indices]
     title = f"{label} · {series.modality or series.info.get('format', '')} · {tr(series.kind)} · " + tr(
         "{n} of {total} frames", n=len(indices), total=series.num_frames
     )

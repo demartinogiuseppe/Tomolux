@@ -48,13 +48,14 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
-from ..export import DEFAULT_FPS, export_series, plan_export
+from ..colormaps import COLORMAPS
+from ..export import DEFAULT_FPS, ViewOptions, export_series, plan_export
 from ..i18n import N_, tr
 from ..loader import load
 from ..masking import AVAILABLE, UNAVAILABLE, normalize_rect, visible
 from ..model import Series
 from ..reformat import available_planes, reformat
-from ..render import CT_PRESETS, render_frame, resolve_window, to_pil
+from ..render import CT_PRESETS, Slab, render_frame, resolve_window, to_pil
 from ..security import safe_name
 from .settings import Settings, SettingsDialog, apply_language, load_settings, save_settings
 from .tagbrowser import TagBrowser
@@ -82,6 +83,11 @@ _LABELS = [
     N_("volume"),
     N_("cine"),
     N_("video"),
+    N_("gray"),
+    N_("hot"),
+    N_("hot iron"),
+    N_("viridis"),
+    N_("rainbow"),
     # technical metadata keys (info table)
     N_("Modality"),
     N_("Sop class"),
@@ -166,6 +172,14 @@ class ViewState:
     window: tuple[float, float] | None = None
     invert: bool | None = None
     preset: str = "dicom"
+    colormap: str = "gray"
+    projection: str = "none"
+    slab_mm: float = 10.0
+    overlays: bool = False
+
+    def view_options(self) -> ViewOptions:
+        slab = Slab(self.projection, self.slab_mm if self.slab_mm > 0 else None) if self.projection != "none" else None
+        return ViewOptions(self.colormap, slab, self.overlays)
 
 
 # --------------------------------------------------------------------------- image view
@@ -593,6 +607,31 @@ class MainWindow(QMainWindow):
         self.invert_cb = QCheckBox(tr("Invert"))
         self.invert_cb.toggled.connect(self._on_invert)
         form.addRow(self.invert_cb)
+        self.colormap_combo = QComboBox()
+        for name in COLORMAPS:
+            self.colormap_combo.addItem(tr(name), name)
+        self.colormap_combo.currentIndexChanged.connect(self._on_view_option)
+        form.addRow(tr("Colour map"), self.colormap_combo)
+        proj_row = QHBoxLayout()
+        self.projection_combo = QComboBox()
+        for name, text in (("none", tr("none")), ("mip", "MIP"), ("minip", "MinIP"), ("mean", tr("average"))):
+            self.projection_combo.addItem(text, name)
+        self.projection_combo.setToolTip(tr("Thick-slab projection of volumes (e.g. MIP for CT angiography)"))
+        self.projection_combo.currentIndexChanged.connect(self._on_view_option)
+        self.slab_spin = QDoubleSpinBox()
+        self.slab_spin.setRange(0, 500)
+        self.slab_spin.setValue(10)
+        self.slab_spin.setSuffix(" mm")
+        self.slab_spin.setSpecialValueText(tr("whole volume"))
+        self.slab_spin.setKeyboardTracking(False)
+        self.slab_spin.valueChanged.connect(self._on_view_option)
+        proj_row.addWidget(self.projection_combo, 1)
+        proj_row.addWidget(self.slab_spin)
+        form.addRow(tr("Projection"), proj_row)
+        self.overlays_cb = QCheckBox(tr("DICOM overlays"))
+        self.overlays_cb.setToolTip(tr("Graphics stored in the file; they may contain text"))
+        self.overlays_cb.toggled.connect(self._on_view_option)
+        form.addRow(self.overlays_cb)
         hint = QLabel(
             tr(
                 "Wheel / ← →: frames · Shift+← → or PgUp/PgDn: ±10\n"
@@ -859,7 +898,8 @@ class MainWindow(QMainWindow):
         if st.window is None and not s.is_color:
             st.window = resolve_window(s, st.preset)
         gray = not s.is_color
-        for wdg in (self.preset_combo, self.center_spin, self.width_spin, self.invert_cb):
+        self._sync_view_widgets(s)
+        for wdg in (self.preset_combo, self.center_spin, self.width_spin, self.invert_cb, self.colormap_combo):
             wdg.setEnabled(gray)
         self.preset_combo.setCurrentIndex(max(0, self.preset_combo.findData(st.preset)))
         self._sync_window_widgets()
@@ -894,10 +934,10 @@ class MainWindow(QMainWindow):
         s, st = self.current, self.state
         if s is None or s.frames is None:
             return
-        pix = render_frame(s, st.frame, st.window, st.invert, mask=self.hide_text)
+        pix = render_frame(s, st.frame, st.window, st.invert, mask=self.hide_text, **self._view_kwargs(s))
         self.view.set_image(to_qimage(pix), s.pixel_aspect)
         self.view.set_outlines(s.hide_regions if st.plane == "acquired" else [])
-        key = (st.window, st.invert, self.hide_text, tuple(s.hide_regions))
+        key = (st.window, st.invert, self.hide_text, tuple(s.hide_regions), st.view_options())
         if key != getattr(self, "_preview_key", None):
             self._preview_key = key
             self.transport.invalidate_previews()
@@ -912,7 +952,9 @@ class MainWindow(QMainWindow):
         s, st = self.current, self.state
         if s is None or s.frames is None:
             return None
-        img = to_pil(render_frame(s, index, st.window, st.invert, mask=self.hide_text), s.pixel_aspect)
+        img = to_pil(
+            render_frame(s, index, st.window, st.invert, mask=self.hide_text, **self._view_kwargs(s)), s.pixel_aspect
+        )
         img.thumbnail((PREVIEW_SIZE, PREVIEW_SIZE))
         return to_qimage(np.asarray(img))
 
@@ -954,6 +996,40 @@ class MainWindow(QMainWindow):
         self.info_table.resizeColumnToContents(0)
 
     # ----------------------------------------------------------------- window / plane / playback
+
+    def _view_kwargs(self, s: Series) -> dict:
+        v = self.state.view_options()
+        return {"colormap": v.colormap, "slab": v.slab, "overlays": v.overlays}
+
+    def _sync_view_widgets(self, s: Series) -> None:
+        st = self.state
+        volume = not s.is_color and s.kind == "volume" and s.num_frames > 1
+        widgets = (self.colormap_combo, self.projection_combo, self.slab_spin, self.overlays_cb)
+        for w in widgets:
+            w.blockSignals(True)
+        self.colormap_combo.setCurrentIndex(max(0, self.colormap_combo.findData(st.colormap)))
+        self.projection_combo.setCurrentIndex(
+            max(0, self.projection_combo.findData(st.projection if volume else "none"))
+        )
+        self.slab_spin.setValue(st.slab_mm)
+        self.overlays_cb.setChecked(st.overlays)
+        for w in widgets:
+            w.blockSignals(False)
+        self.projection_combo.setEnabled(volume)
+        self.slab_spin.setEnabled(volume and st.projection != "none")
+        self.overlays_cb.setEnabled(s.overlay_fn is not None)
+
+    def _on_view_option(self, *_args) -> None:
+        s = self.current
+        if s is None:
+            return
+        st = self.state
+        st.colormap = self.colormap_combo.currentData() or "gray"
+        st.projection = self.projection_combo.currentData() or "none"
+        st.slab_mm = self.slab_spin.value()
+        st.overlays = self.overlays_cb.isChecked()
+        self.slab_spin.setEnabled(self.projection_combo.isEnabled() and st.projection != "none")
+        self.render()
 
     def _apply_preset(self, name: str) -> None:
         if self.current is None or self.current.is_color:
@@ -1116,8 +1192,9 @@ class MainWindow(QMainWindow):
             except ValueError as exc:
                 _message(self, QMessageBox.Icon.Warning, str(exc))
                 return
+        jobs: list[tuple]
         if dlg.scope_current.isChecked():
-            jobs = [(self.current, self.state.window, self.state.invert)]
+            jobs = [(self.current, self.state.window, self.state.invert, self.state.view_options())]
         else:
             jobs = [(s, None, None) for s in self.series]
         self.run_export(jobs, fmts, out, opts)
@@ -1126,9 +1203,11 @@ class MainWindow(QMainWindow):
         def work():
             written: list[Path] = []
             notes: list[str] = []
-            for s, win, inv in jobs:
+            for job in jobs:
+                s, win, inv = job[:3]
+                view = job[3] if len(job) > 3 else None
                 try:
-                    written += export_series(s, out, fmts, window=win, invert=inv, notes=notes, **opts)
+                    written += export_series(s, out, fmts, window=win, invert=inv, notes=notes, view=view, **opts)
                 except ValueError as exc:  # e.g. a format that cannot hold this depth
                     notes.append(f"{s.label}: {exc}")
             return written, notes

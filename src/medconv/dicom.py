@@ -385,7 +385,7 @@ def load_dicom_file(path: Path) -> Series:
         kind = "cine"
     else:
         kind = "volume"  # e.g. enhanced CT/MR, RT dose grids
-    return Series(kind=kind, frames=frames, is_color=is_color, **base)
+    return Series(kind=kind, frames=frames, is_color=is_color, overlay_fn=_file_overlays(ds, n), **base)
 
 
 def _slice_position(ds: Dataset) -> float | None:
@@ -407,6 +407,79 @@ def _stack_key(ds: Dataset, path: Path):
 
 
 Progress = Callable[[str, int, int], None]  # (stage, done, total)
+
+
+def _overlay_groups(ds: Dataset) -> list[int]:
+    """Groups 60xx that carry overlay bitmaps (OverlayData)."""
+    return sorted(
+        {
+            e.tag.group
+            for e in ds
+            if 0x6000 <= e.tag.group <= 0x601E and e.tag.group % 2 == 0 and e.tag.element == 0x3000
+        }
+    )
+
+
+def _overlay_planes(ds: Dataset) -> np.ndarray | None:
+    """All overlay planes OR-ed together on the image grid: (H, W) or (N, H, W) bool."""
+    groups = _overlay_groups(ds)
+    if not groups:
+        return None
+    rows, cols = _int(ds, "Rows", 0), _int(ds, "Columns", 0)
+    combined: np.ndarray | None = None
+    for group in groups:
+        try:
+            arr = np.asarray(ds.overlay_array(group)).astype(bool)
+        except Exception:  # noqa: BLE001 - a broken overlay is simply not shown
+            continue
+        origin = ds.get((group, 0x0050))
+        try:
+            r0, c0 = (int(origin.value[0]) - 1, int(origin.value[1]) - 1) if origin is not None else (0, 0)
+        except (TypeError, ValueError, IndexError):
+            r0, c0 = 0, 0
+        shape = (arr.shape[0], rows, cols) if arr.ndim == 3 else (rows, cols)
+        canvas = np.zeros(shape, bool)
+        h, w = arr.shape[-2:]
+        rs, cs = max(0, r0), max(0, c0)
+        re_, ce = min(rows, r0 + h), min(cols, c0 + w)
+        if re_ > rs and ce > cs:
+            canvas[..., rs:re_, cs:ce] = arr[..., rs - r0 : re_ - r0, cs - c0 : ce - c0]
+        if combined is None:
+            combined = canvas
+        elif combined.shape == canvas.shape:
+            combined |= canvas
+    return combined
+
+
+def _file_overlays(ds: Dataset, nframes: int):
+    planes = _overlay_planes(ds)
+    if planes is None:
+        return None
+
+    def plane(index: int) -> np.ndarray | None:
+        if planes.ndim == 2:
+            return planes
+        return planes[index] if index < planes.shape[0] else None
+
+    return plane
+
+
+def _stack_overlays(files: list[Path]):
+    """Overlay of each slice file, read on demand (headers only) and cached."""
+    cache: dict[int, np.ndarray | None] = {}
+
+    def plane(index: int) -> np.ndarray | None:
+        if index not in cache:
+            if len(cache) > 64:
+                cache.clear()
+            try:
+                planes = _overlay_planes(pydicom.dcmread(files[index], stop_before_pixels=True))
+            except Exception:  # noqa: BLE001
+                planes = None
+            cache[index] = planes if planes is None or planes.ndim == 2 else planes[0]
+        return cache[index]
+
+    return plane
 
 
 def _decode_slice(path: Path) -> np.ndarray:
@@ -509,6 +582,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
                 spacing=_spacing(first, gap),
                 **_mask_fields(first),
                 source_files=[p for p, _ in used],
+                overlay_fn=_stack_overlays([p for p, _ in used]) if _overlay_groups(first) else None,
                 info=info,
             )
         )
