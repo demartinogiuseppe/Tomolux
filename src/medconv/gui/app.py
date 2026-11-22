@@ -380,8 +380,8 @@ class ExportDialog(QDialog):
 
         fmt_row = QHBoxLayout()
         self.formats: dict[str, QCheckBox] = {}
-        names = {"sheet": tr("Contact sheet"), "pdf": "PDF"}
-        for f in ("png", "jpg", "tiff", "mp4", "mkv", "gif", "sheet", "pdf"):
+        names = {"sheet": tr("Contact sheet"), "pdf": "PDF", "dcm": "DICOM"}
+        for f in ("png", "jpg", "tiff", "mp4", "mkv", "gif", "sheet", "pdf", "dcm"):
             cb = QCheckBox(names.get(f, f.upper()))
             if f in names:
                 cb.setToolTip(tr("Many frames of the series on one page (PNG) or on A4-like pages (PDF)"))
@@ -470,7 +470,11 @@ class ExportDialog(QDialog):
         depth = self.depth.currentData()
         if depth == "8" or self.auto.isChecked():
             return
-        allowed = {"16": {"png", "tiff", "mp4", "mkv"}, "full": {"png", "tiff", "mkv"}, "float": {"tiff"}}[depth]
+        allowed = {
+            "16": {"png", "tiff", "mp4", "mkv", "dcm"},
+            "full": {"png", "tiff", "mkv", "dcm"},
+            "float": {"tiff"},
+        }[depth]
         for f, cb in self.formats.items():
             if cb.isChecked() and f not in allowed:
                 cb.setChecked(False)

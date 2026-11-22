@@ -173,6 +173,17 @@ Video codecs (`--video-codec`):
   (default 30) on one PNG, or on A4-like PDF pages. Each frame is numbered, with a caption
   and a "not for diagnostic use" footer.
 
+### Export to DICOM
+
+Format `dcm` writes the exported images back as **DICOM Secondary Capture** (RLE lossless):
+- **SOP class**: single image → SC; cine and volumes → multi-frame SC (8-bit, 16-bit or true colour).
+- `-d full` keeps the original values through RescaleSlope/Intercept (e.g. HU).
+- **Frame increment**: cine loops keep their frame time; volumes keep their slice positions.
+- **Anonymous by default**: new UIDs and an `ANONYMOUS` patient. With `--no-anonymize`, patient
+  and study attributes are copied from the source, so the new series attaches to the
+  original study in a PACS.
+- `BurnedInAnnotation` is set to `YES` when burned-in text may remain.
+
 ### Windows (`-w`)
 - `dicom` (default): the window stored in the file, or `auto` if missing
 - `auto`: 0.5–99.5 percentile over the whole series (no flicker in videos)

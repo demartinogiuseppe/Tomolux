@@ -11,6 +11,7 @@ from PIL import Image
 
 from . import __version__
 from .annotate import annotate, orientation_labels, output_mm_per_px
+from .dicom_out import write_secondary_capture
 from .i18n import tr
 from .lazy import frame_min_max
 from .masking import UNAVAILABLE, mask_pixels
@@ -23,7 +24,8 @@ from .video import CODEC_EXT, VideoWriter, iter_video_frames, transcode_to_mp4
 IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "tiff": "TIFF"}
 VIDEO_FORMATS = {"mp4", "mkv", "gif"}
 SHEET_FORMATS = {"sheet", "pdf"}  # contact sheet as PNG / multi-page PDF
-ALL_FORMATS = tuple(IMAGE_FORMATS) + tuple(sorted(VIDEO_FORMATS)) + tuple(sorted(SHEET_FORMATS)) + ("auto",)
+DICOM_FORMATS = {"dcm"}  # Secondary Capture
+ALL_FORMATS = tuple(IMAGE_FORMATS) + tuple(sorted(VIDEO_FORMATS)) + tuple(sorted(SHEET_FORMATS)) + ("dcm", "auto")
 DEPTHS = ("8", "16", "full", "float")
 EIGHT_BIT_ONLY = {"jpg", "gif", "sheet", "pdf"}
 
@@ -201,7 +203,21 @@ def export_series(
             images = _annotated(images, output_mm_per_px(series, scale, fix_aspect), orientation_labels(series))
         elif notes is not None:
             notes.append(tr("{label}: annotations are only added to 8-bit output", label=series.label))
-    sinks = [_make_sink(fmt, outdir, label, rate, plan.codec, depth) for fmt in fmts]
+    sinks = [
+        _DicomSink(
+            output_path(outdir, f"{label}.dcm"),
+            series,
+            anonymize=anonymize,
+            rescale=_rescale(mapping) if depth == "full" else None,
+            fps=rate if series.num_frames > 1 and series.kind in ("cine", "video") else None,
+            spacing=_output_spacing(series, scale, fix_aspect),
+            description=_describe(series, depth, view, window, mask),
+            burned_in=series.burned_in_risk and not mask,
+        )
+        if fmt == "dcm"
+        else _make_sink(fmt, outdir, label, rate, plan.codec, depth)
+        for fmt in fmts
+    ]
     count = 0
     for im in images:
         count += 1
@@ -413,6 +429,69 @@ class _GifSink:
             duration=max(20, round(1000.0 / self.fps)),
             loop=0,
             optimize=False,
+        )
+        return [self.dst]
+
+
+def _rescale(mapping: dict) -> tuple[float, float]:
+    return float(mapping["slope"]), float(mapping["intercept"])
+
+
+def _output_spacing(series: Series, scale: float, fix_aspect: bool) -> tuple[float, float] | None:
+    """(row, column) pixel size of the exported image in mm."""
+    if not series.spacing or scale <= 0:
+        return None
+    col = series.spacing[2] / scale
+    row = col if fix_aspect else series.spacing[1] / scale
+    return row, col
+
+
+def _describe(series: Series, depth: str, view: ViewOptions | None, window, mask: bool) -> str:
+    parts = [series.plane, f"depth {depth}"]
+    if view and view.slab:
+        parts.append(f"{view.slab.mode} {view.slab.thickness_mm or 'all'}")
+    if view and view.colormap not in (None, "gray"):
+        parts.append(f"colormap {view.colormap}")
+    if isinstance(window, tuple):
+        parts.append(f"window {window[0]:g}/{window[1]:g}")
+    elif window:
+        parts.append(f"window {window}")
+    if mask:
+        parts.append("burned-in text masked")
+    return ", ".join(parts)
+
+
+class _DicomSink:
+    """Collects frames and writes one Secondary Capture file."""
+
+    def __init__(self, dst: Path, series: Series, **context):
+        self.dst, self.series, self.context = dst, series, context
+        self.frames: list[np.ndarray] = []
+
+    def add(self, im: Image.Image) -> None:
+        if im.mode not in ("L", "RGB", "I;16"):
+            im = im.convert("RGB")
+        self.frames.append(np.asarray(im))
+
+    def close(self, count: int) -> list[Path]:
+        if not self.frames:
+            return []
+        ctx = self.context
+        arr = np.stack(self.frames)
+        if arr.ndim == 3 and arr.dtype != np.uint8 and arr.dtype != np.uint16:
+            arr = arr.astype(np.uint16)
+        units = "HU" if self.series.modality == "CT" and ctx["rescale"] else None
+        write_secondary_capture(
+            arr,
+            self.dst,
+            self.series,
+            anonymize=ctx["anonymize"],
+            rescale=ctx["rescale"],
+            units=units,
+            fps=ctx["fps"],
+            pixel_spacing_mm=ctx["spacing"],
+            description=ctx["description"],
+            burned_in=ctx["burned_in"],
         )
         return [self.dst]
 
