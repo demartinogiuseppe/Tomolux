@@ -101,7 +101,7 @@ def test_anonymize_masks_pixel_data(us_with_text, tmp_path):
     assert arr.shape == (6, 60, 80, 3)
     assert arr[:, 0:8].max() == 0 and arr[:, 55:60, 0:20].max() == 0
     assert (arr[:, 12:52, 10:70] == 100).all()
-    assert "image regions" in ds.DeidentificationMethod
+    assert "burned-in text areas" in ds.DeidentificationMethod
     assert str(ds.PatientName) == "ANONYMOUS"
     # --keep-pixels leaves the image alone and reports it
     assert anonymize_file(us_with_text, tmp_path / "b.dcm", mask_pixels=False) == UNMASKED
