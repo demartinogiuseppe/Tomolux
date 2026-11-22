@@ -207,6 +207,7 @@ def prune_linux(binaries: list) -> list:
             needed.add(name)
             if resolved:
                 stack.append(resolved)
+
     def keep(entry) -> bool:
         if not _is_system(entry[1]):
             return True

@@ -88,9 +88,7 @@ def qt(out: Path, sources: Path) -> str:
         encoding="utf-8",
     )
     name = f"pyside-setup-everywhere-src-{pyside_version}.tar.xz"
-    data = fetch(
-        f"https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{pyside_version}-src/{name}"
-    )
+    data = fetch(f"https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{pyside_version}-src/{name}")
     (qt_src / name).write_bytes(data)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tar:
         licence_files(tar, dest / "pyside-setup", keep=lambda p: p.startswith("LICENSES/") or p.count("/") == 0)
@@ -114,9 +112,7 @@ def itk(out: Path) -> str:
         f"https://github.com/InsightSoftwareConsortium/ITK/releases/download/v{version}/InsightToolkit-{version}.tar.gz"
     )
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        n = licence_files(
-            tar, out / "itk", keep=lambda p: p.count("/") == 0 or p.startswith("Modules/ThirdParty/")
-        )
+        n = licence_files(tar, out / "itk", keep=lambda p: p.count("/") == 0 or p.startswith("Modules/ThirdParty/"))
     return f"ITK {version} ({n} files; SimpleITK {sitk.Version.VersionString()})"
 
 
@@ -149,7 +145,9 @@ def libjpeg_turbo(out: Path) -> str:
     dest = out / "libjpeg-turbo"
     dest.mkdir(parents=True, exist_ok=True)
     for name in ("LICENSE.md", "README.ijg"):
-        (dest / name).write_bytes(fetch(f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{version}/{name}"))
+        (dest / name).write_bytes(
+            fetch(f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{version}/{name}")
+        )
     return f"libjpeg-turbo {version} (imagecodecs {imagecodecs.__version__})"
 
 
