@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 
 import pytest
 
@@ -18,6 +19,17 @@ from medconv.gui.app import MainWindow  # noqa: E402
 @pytest.fixture(scope="module")
 def app():
     return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(tmp_path, monkeypatch):
+    """Never touch the real user settings; start from defaults (English, anonymize on)."""
+    monkeypatch.setenv("MEDCONV_SETTINGS", str(tmp_path / "settings.ini"))
+    from medconv.gui.settings import apply_language
+
+    apply_language("en")
+    yield
+    apply_language("en")
 
 
 def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
@@ -218,3 +230,80 @@ def test_export_dialog_depth_options(app, ct_series, tmp_path, monkeypatch):
     names = sorted(p.suffix for p in win.last_export)
     assert ".mkv" in names and ".json" in names and names.count(".png") == 5
     win.close()
+
+
+def test_settings_defaults_and_persistence(app, tmp_path):
+    from medconv.gui.settings import Settings, load_settings, save_settings
+
+    s = load_settings()
+    assert (s.language, s.anonymize, s.show_burned_text) == ("en", True, False)
+    save_settings(Settings("it", False, True))
+    assert load_settings() == Settings("it", False, True)
+    stored = (tmp_path / "settings.ini").read_text()
+    assert set(re.findall(r"^(\w+)=", stored, re.M)) == {"language", "anonymize", "show_burned_text"}
+    assert "/" not in stored.replace("\\\\", "")  # no paths are ever stored
+
+
+def test_viewer_hides_burned_in_text_by_default(app, us_with_text):
+    from medconv.gui.settings import Settings
+
+    win = MainWindow()
+    win.show()
+    win.open_paths([us_with_text], wait=True)
+    img = win.view.item.pixmap().toImage()
+    assert img.pixelColor(40, 2).red() == 0  # header text hidden
+    assert img.pixelColor(40, 30).red() == 100  # image area visible
+    win._on_hover(2, 40)
+    assert "hidden area" in win.value_label.text()
+    texts = [win.info_table.item(i, 1).text() for i in range(win.info_table.rowCount())]
+    assert "hidden" in texts
+
+    win.apply_settings(Settings(show_burned_text=True))
+    assert win.view.item.pixmap().toImage().pixelColor(40, 2).red() == 250
+    win.close()
+
+
+def test_export_follows_anonymize_setting(app, us_with_text, tmp_path):
+    from PIL import Image
+    import numpy as np
+    from medconv.gui import app as gui_app
+    from medconv.gui.settings import Settings
+
+    win = MainWindow(Settings(show_burned_text=True))  # viewer shows text, export still masks
+    win.show()
+    win.open_paths([us_with_text], wait=True)
+    dlg = gui_app.ExportDialog(win, 1, str(tmp_path), anonymize=win.settings.anonymize)
+    assert dlg.anonymize.isChecked()
+    opts = {"scale": 1.0, "fps": None, "fix_aspect": True, "anonymize": dlg.anonymize.isChecked()}
+    win.run_export([(win.current, None, None)], ["png"], tmp_path / "x", opts, wait=True)
+    for t_ in list(win._tasks):
+        t_.wait()
+    app.processEvents()
+    png = sorted((tmp_path / "x").rglob("*.png"))[0]
+    assert np.asarray(Image.open(png).convert("RGB"))[2, 40].max() == 0
+    win.close()
+
+
+def test_language_switch_rebuilds_window_and_keeps_series(app, ct_series):
+    from PySide6.QtWidgets import QDialogButtonBox, QToolBar
+    from medconv.gui.settings import Settings, SettingsDialog
+
+    folder, _ = ct_series
+    win = MainWindow()
+    win.show()
+    win.open_paths([folder], wait=True)
+    win.set_frame(2)
+    new = win.apply_settings(Settings(language="it"))
+    assert new is not win and new.series is win.series
+    tb = new.findChild(QToolBar)
+    assert [a.text() for a in tb.actions() if a.text()][:2] == ["Apri file", "Apri cartella"]
+    assert new.series_list.count() == 1 and new.current is not None
+    assert new.state.frame == 2  # view state survives the switch
+    assert "Non è un dispositivo medico" in new.windowTitle()
+    assert new.plane_combo.itemText(2) == "coronale" and new.plane_combo.itemData(2) == "coronal"
+    dlg = SettingsDialog(new, new.settings)
+    cancel = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Cancel)
+    assert cancel.text().replace("&", "") == "Annulla"  # Qt's own strings are translated too
+    back = new.apply_settings(Settings(language="en"))
+    assert "Not a medical device" in back.windowTitle()
+    back.close()

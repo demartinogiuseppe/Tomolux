@@ -24,7 +24,7 @@ Already in place before the review:
 - the extracted video temp folder is private (0700) and deleted at exit;
 - ffmpeg is called with argument lists, never a shell;
 - no `eval`, `pickle` or YAML loading;
-- no settings or recent-file history is written to disk.
+- no recent-file history or paths are written to disk; only three preferences are stored.
 
 ## Residual risks
 

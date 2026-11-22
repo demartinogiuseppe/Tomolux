@@ -66,7 +66,7 @@ medconv convert ct/ -o out/ -f mp4 -p axial -p coronal -p sagittal
 medconv convert exam/ -o out/ -w 40,400          # center,width
 medconv convert scinti.dcm -o out/ --scale 4     # enlarge small NM matrices
 
-# De-identified (pseudonymised) DICOM copies; pixel data is NOT modified
+# De-identified (pseudonymised) DICOM copies; ultrasound burned-in text removed from the pixels
 medconv anonymize exam/ -o anon/                     # random salt per run
 medconv anonymize exam/ -o anon/ --salt my-secret    # same UIDs mapping across runs
 ```
@@ -129,12 +129,42 @@ Video codecs (`--video-codec`):
 - Frame rate from Recommended Display Frame Rate, Cine Rate, Frame Time, Frame Time Vector, NM frame duration
 - Non-square pixels (Pixel Spacing / Pixel Aspect Ratio) are corrected unless `--no-aspect`
 
+### Burned-in text in ultrasound (anonymization)
+
+Ultrasound scanners print the patient's name, date and hospital into the image itself.
+medconv removes it using the **Ultrasound Regions** stored in the DICOM file
+(Sequence of Ultrasound Regions, 0018,6011). These rectangles mark where the real
+image is, and everything outside them is blacked out. No OCR is involved.
+
+- **On by default** for every export (`--no-anonymize` keeps the text), and in the
+  player's export dialog.
+- `medconv anonymize` also removes the text from the DICOM pixel data
+  (`--keep-pixels` skips this).
+- The player hides the text on screen too. *Settings → Show burned-in text in the viewer*
+  shows it again, but exports still follow the anonymization setting.
+- Regions are only trusted when they fit the image. Files without regions, with stale
+  regions (image resized after acquisition), plain videos and screenshots are
+  **reported, never guessed**: check those by eye before sharing.
+- Text that the scanner draws *inside* the image area (measurements, depth scale) is kept.
+
+### Languages
+
+English by default. Italian, French, German and Spanish are also available:
+- player: *Settings → Language*;
+- command line: `--lang it`, or the `MEDCONV_LANG` environment variable.
+
+Messages that come from third-party libraries (pydicom, ffmpeg) stay in English.
+To add a language, add a column to `tools/locales_src.py` and run it;
+`python tools/i18n_extract.py --check` lists anything missing.
+
 ### Privacy and legal
-- Everything runs locally; no network access, no telemetry, nothing saved between sessions.
+- Everything runs locally: no network access and no telemetry. The player saves only three
+  preferences (language, anonymization, show burned-in text), never paths or file names.
 - Output file names are `<Modality>_S<series>_<hash>`: no names or IDs.
 - PNG/JPEG/MP4 are written without any DICOM metadata.
-- **Burned-in text** (common in ultrasound and screenshots) stays in the pixels. `medconv` warns when this is likely.
-- `anonymize` is pseudonymisation in GDPR terms.
+- **Burned-in text**: removed from ultrasound images that record their image regions (see above).
+  Elsewhere `medconv` warns when it is likely.
+- `anonymize` is pseudonymisation in GDPR terms, even after the pixel masking.
 - Hostile input files are handled defensively: see [docs/SECURITY.md](docs/SECURITY.md).
 - Details: [docs/LEGAL.md](docs/LEGAL.md). Dependency licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

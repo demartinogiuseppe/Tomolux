@@ -17,6 +17,7 @@ from pydicom.pixels import apply_color_lut, apply_modality_lut
 from pydicom.uid import MPEGTransferSyntaxes
 
 from . import masking
+from .i18n import N_
 from .masking import ultrasound_regions
 from .model import Series
 from .security import check_size, safe_name
@@ -195,7 +196,7 @@ def _mask_fields(ds: Dataset) -> dict:
         status = masking.AVAILABLE
     elif risk:
         status = masking.UNAVAILABLE
-        reason = reason if "SequenceOfUltrasoundRegions" in ds else "no Ultrasound Regions in the file"
+        reason = reason if "SequenceOfUltrasoundRegions" in ds else N_("no Ultrasound Regions in the file")
     else:
         status, reason = masking.NOT_NEEDED, ""
     return {"burned_in_risk": risk, "keep_regions": regions, "mask_status": status, "mask_reason": reason}

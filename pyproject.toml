@@ -38,3 +38,6 @@ medconv-view = "medconv.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+medconv = ["locales/*.json"]

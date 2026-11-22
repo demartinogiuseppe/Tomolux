@@ -56,6 +56,11 @@ def env_language() -> str | None:
     return os.environ.get("MEDCONV_LANG") or None
 
 
+def N_(text: str) -> str:  # noqa: N802 - gettext convention
+    """Mark a string for translation without translating it (translated later with ``tr``)."""
+    return text
+
+
 def tr(text: str, **values: object) -> str:
     """Translate ``text`` and fill ``{placeholders}``."""
     out = _catalog.get(text, text)

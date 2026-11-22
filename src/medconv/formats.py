@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .i18n import N_
 from .model import Series
 from .security import FFMPEG_INPUT_PARAMS, UnsafeReference, check_size, contained_file
 
@@ -342,7 +343,7 @@ def load_video(path: Path) -> list[Series]:
             video_file=path,
             burned_in_risk=True,
             mask_status="unavailable",
-            mask_reason="plain video files carry no Ultrasound Regions",
+            mask_reason=N_("plain video files carry no Ultrasound Regions"),
             source_files=[path],
             info={"format": full_suffix(path).lstrip(".").upper(), "rows": h, "columns": w,
                   "frames": est, "duration_s": round(duration, 2), "codec": meta.get("codec", "")},

@@ -49,9 +49,14 @@ Medical images are **health data**, a special category under GDPR Art. 9.
     screenshots, scanned films and endoscopy overlays;
   - faces: a head CT/MR can be 3D-reconstructed into a recognisable face;
   - rare anatomy, implants or the context of the case.
-- medconv flags likely burned-in text (BurnedInAnnotation attribute, US/SC/OT/endoscopy
-  modalities, plain videos), but **does not remove it**. Check exported frames by eye
-  before sharing, and crop or mask them if needed.
+- For **ultrasound**, medconv blacks out everything outside the image regions recorded by
+  the scanner (Ultrasound Regions). This is on by default in exports, in the player and in
+  `medconv anonymize`. It removes the usual header and footer text (name, date, hospital),
+  but not text drawn inside the image area, and it never guesses when the regions are
+  missing or stale.
+- For everything else (screenshots, scanned films, endoscopy, ultrasound without usable
+  regions) medconv flags likely burned-in text but does not remove it. Check exported
+  frames by eye before sharing.
 - Free-text DICOM fields kept by `anonymize` (series/study/protocol description) are
   occasionally misused for names. Inspect them before sharing anonymised DICOM.
 
@@ -66,8 +71,9 @@ Medical images are **health data**, a special category under GDPR Art. 9.
   - audio tracks of input videos are dropped;
   - the player and `medconv info` show technical metadata only (no patient, physician,
     institution or date fields).
-- **No persistent state.** The player stores no recent-file list or settings, so no
-  folder names (which often contain patient names) are written to disk.
+- **Minimal persistent state.** The player stores three preferences only: language,
+  anonymization and "show burned-in text". There is no recent-file list and no paths, so
+  no folder names (which often contain patient names) are written to disk.
 - **Temporary files.** Video bitstreams extracted from DICOM go into a private
   (mode 0700) temp folder, which is deleted when the program exits. After a hard crash,
   the OS temp-folder cleanup removes them.

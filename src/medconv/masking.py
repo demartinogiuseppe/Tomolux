@@ -15,6 +15,8 @@ from __future__ import annotations
 import numpy as np
 from pydicom.dataset import Dataset
 
+from .i18n import N_
+
 Region = tuple[int, int, int, int]  # x0, y0, x1, y1, inclusive pixel coordinates
 
 # mask_status values stored on Series
@@ -27,19 +29,19 @@ def ultrasound_regions(ds: Dataset, rows: int, cols: int) -> tuple[list[Region] 
     """Valid regions for an image of ``rows`` x ``cols``, or (None, reason)."""
     seq = ds.get("SequenceOfUltrasoundRegions")
     if not seq:
-        return None, "no Ultrasound Regions in the file"
+        return None, N_("no Ultrasound Regions in the file")
     regions: list[Region] = []
     for item in seq:
         try:
             x0, y0 = int(item.RegionLocationMinX0), int(item.RegionLocationMinY0)
             x1, y1 = int(item.RegionLocationMaxX1), int(item.RegionLocationMaxY1)
         except (AttributeError, TypeError, ValueError):
-            return None, "incomplete Ultrasound Regions"
+            return None, N_("incomplete Ultrasound Regions")
         if not (0 <= x0 <= x1 and 0 <= y0 <= y1):
-            return None, "malformed Ultrasound Regions"
+            return None, N_("malformed Ultrasound Regions")
         # some writers use exclusive maxima (x1 == cols); anything further is stale
         if x1 > cols or y1 > rows:
-            return None, "Ultrasound Regions do not match the image size (image resized after acquisition?)"
+            return None, N_("Ultrasound Regions do not match the image size (image resized after acquisition?)")
         regions.append((x0, y0, min(x1, cols - 1), min(y1, rows - 1)))
     return regions, ""
 

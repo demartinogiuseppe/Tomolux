@@ -52,9 +52,24 @@ from ..reformat import available_planes, reformat
 from ..security import safe_name
 from .transport import PREVIEW_SIZE, TransportBar
 from ..render import CT_PRESETS, render_frame, resolve_window, to_pil
+from ..i18n import N_, tr
+from ..masking import AVAILABLE, UNAVAILABLE, region_mask
+from .settings import Settings, SettingsDialog, apply_language, load_settings, save_settings
 
-DISCLAIMER = "Not a medical device — not for diagnostic use"
 WINDOW_CHOICES = ["dicom", "auto", "full", *CT_PRESETS]
+# names shown in combos / info table; marked for translation
+_LABELS = [N_("dicom"), N_("auto"), N_("full"), N_("brain"), N_("subdural"), N_("stroke"), N_("soft"),
+           N_("mediastinum"), N_("liver"), N_("lung"), N_("bone"), N_("acquired"), N_("axial"), N_("coronal"),
+           N_("sagittal"), N_("image"), N_("volume"), N_("cine"), N_("video"),
+           # technical metadata keys (info table)
+           N_("Modality"), N_("Sop class"), N_("Transfer syntax"), N_("Photometric"), N_("Bits stored"),
+           N_("Pixel spacing"), N_("Manufacturer"), N_("Series description"), N_("Format"), N_("Dims"),
+           N_("Voxel mm"), N_("Note"), N_("Type of data"), N_("Number format"), N_("Duration s"), N_("Codec")]
+_WINDOWS: list[QMainWindow] = []  # keeps windows alive across a language switch
+
+
+def disclaimer() -> str:
+    return tr("Not a medical device — not for diagnostic use")
 
 
 # --------------------------------------------------------------------------- helpers
@@ -203,15 +218,15 @@ class ImageView(QGraphicsView):
 
 
 class ExportDialog(QDialog):
-    def __init__(self, parent: QWidget, n_series: int, start_dir: str):
+    def __init__(self, parent: QWidget, n_series: int, start_dir: str, anonymize: bool = True):
         super().__init__(parent)
-        self.setWindowTitle("Export")
+        self.setWindowTitle(tr("Export"))
         form = QFormLayout(self)
 
-        self.scope_current = QRadioButton("Current series (current plane, window and inversion)")
-        self.scope_all = QRadioButton(f"All {n_series} loaded series (each with its stored window)")
+        self.scope_current = QRadioButton(tr("Current series (current plane, window and inversion)"))
+        self.scope_all = QRadioButton(tr("All {n} loaded series (each with its stored window)", n=n_series))
         self.scope_current.setChecked(True)
-        box = QGroupBox("What")
+        box = QGroupBox(tr("What"))
         v = QVBoxLayout(box)
         v.addWidget(self.scope_current)
         v.addWidget(self.scope_all)
@@ -224,11 +239,11 @@ class ExportDialog(QDialog):
             cb.setChecked(f in ("png", "mp4"))
             self.formats[f] = cb
             fmt_row.addWidget(cb)
-        self.auto = QCheckBox("Auto")
-        self.auto.setToolTip("PNG for single images, MP4 for cine/video, both for volumes")
+        self.auto = QCheckBox(tr("Auto"))
+        self.auto.setToolTip(tr("PNG for single images, MP4 for cine/video, both for volumes"))
         self.auto.toggled.connect(lambda on: [cb.setEnabled(not on) for cb in self.formats.values()])
         fmt_row.addWidget(self.auto)
-        form.addRow("Formats", fmt_row)
+        form.addRow(tr("Formats"), fmt_row)
 
         out_row = QHBoxLayout()
         self.outdir = QLineEdit(start_dir)
@@ -236,41 +251,45 @@ class ExportDialog(QDialog):
         browse.clicked.connect(self._browse)
         out_row.addWidget(self.outdir)
         out_row.addWidget(browse)
-        form.addRow("Output folder", out_row)
+        form.addRow(tr("Output folder"), out_row)
 
         self.scale = QDoubleSpinBox()
         self.scale.setRange(0.1, 16)
         self.scale.setValue(1.0)
         self.scale.setSingleStep(0.5)
-        form.addRow("Scale", self.scale)
+        form.addRow(tr("Scale"), self.scale)
         self.fps = QDoubleSpinBox()
         self.fps.setRange(0, 240)
-        self.fps.setSpecialValueText("from file")
-        form.addRow("Video FPS", self.fps)
-        self.aspect = QCheckBox("Correct non-square pixels")
+        self.fps.setSpecialValueText(tr("from file"))
+        form.addRow(tr("Video FPS"), self.fps)
+        self.aspect = QCheckBox(tr("Correct non-square pixels"))
         self.aspect.setChecked(True)
         form.addRow(self.aspect)
 
         self.depth = QComboBox()
         for key, text in (
-            ("8", "8-bit — windowed, for viewing and sharing"),
-            ("16", "16-bit — windowed, smooth gradients (PNG/TIFF, 10-bit MP4)"),
-            ("full", "16-bit full range — original values, lossless (PNG/TIFF/MKV)"),
-            ("float", "32-bit float TIFF — exact original values"),
+            ("8", tr("8-bit — windowed, for viewing and sharing")),
+            ("16", tr("16-bit — windowed, smooth gradients (PNG/TIFF, 10-bit MP4)")),
+            ("full", tr("16-bit full range — original values, lossless (PNG/TIFF/MKV)")),
+            ("float", tr("32-bit float TIFF — exact original values")),
         ):
             self.depth.addItem(text, key)
-        self.depth.setToolTip("CT/MR store 12–16 bits per pixel; 8-bit output keeps only the window you see.\n"
-                              "Above 8 bits a .json file next to the images explains how to get the "
-                              "original values (e.g. HU) back.")
-        form.addRow("Bit depth", self.depth)
+        self.depth.setToolTip(tr("CT/MR store 12–16 bits per pixel; 8-bit output keeps only the window you see.\n"
+                                 "Above 8 bits a .json file next to the images explains how to get the "
+                                 "original values (e.g. HU) back."))
+        form.addRow(tr("Bit depth"), self.depth)
         self.codec = QComboBox()
-        for key, text in (("auto", "Automatic"), ("h264", "H.264 8-bit MP4 — plays everywhere"),
-                          ("h265", "H.265 10-bit MP4 — 1024 grey levels"),
-                          ("ffv1", "FFV1 lossless MKV — 16-bit, exact")):
+        for key, text in (("auto", tr("Automatic")), ("h264", tr("H.264 8-bit MP4 — plays everywhere")),
+                          ("h265", tr("H.265 10-bit MP4 — 1024 grey levels")),
+                          ("ffv1", tr("FFV1 lossless MKV — 16-bit, exact"))):
             self.codec.addItem(text, key)
-        form.addRow("Video codec", self.codec)
+        form.addRow(tr("Video codec"), self.codec)
         self.depth.currentIndexChanged.connect(self._depth_changed)
-        note = QLabel("Exported files carry no DICOM metadata. Text burned into the pixels is NOT removed.")
+        self.anonymize = QCheckBox(tr("Anonymize: hide burned-in text in ultrasound images"))
+        self.anonymize.setChecked(anonymize)
+        form.addRow(self.anonymize)
+        note = QLabel(tr("Exported files carry no DICOM metadata. Burned-in text can only be removed from "
+                         "ultrasound images that record their image regions; check other images by eye."))
         note.setWordWrap(True)
         form.addRow(note)
 
@@ -280,7 +299,7 @@ class ExportDialog(QDialog):
         form.addRow(buttons)
 
     def _browse(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "Output folder", self.outdir.text())
+        d = QFileDialog.getExistingDirectory(self, tr("Output folder"), self.outdir.text())
         if d:
             self.outdir.setText(d)
 
@@ -306,9 +325,10 @@ class ExportDialog(QDialog):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self) -> None:
+    def __init__(self, settings: Settings | None = None) -> None:
         super().__init__()
-        self.setWindowTitle(f"medconv {__version__} — {DISCLAIMER}")
+        self.settings = settings or load_settings()
+        self.setWindowTitle(f"medconv {__version__} — {disclaimer()}")
         self.resize(1280, 820)
         self.setAcceptDrops(True)
 
@@ -343,7 +363,7 @@ class MainWindow(QMainWindow):
 
         self.value_label = QLabel()
         self.statusBar().addWidget(self.value_label, 1)
-        warn = QLabel(f"⚠ {DISCLAIMER}")
+        warn = QLabel(f"⚠ {disclaimer()}")
         warn.setStyleSheet("color: #c0392b; font-weight: bold;")
         self.statusBar().addPermanentWidget(warn)
         self._set_enabled(False)
@@ -351,7 +371,7 @@ class MainWindow(QMainWindow):
     # ----------------------------------------------------------------- layout
 
     def _build_toolbar(self) -> None:
-        tb = QToolBar("Main")
+        tb = QToolBar(tr("Main"))
         tb.setMovable(False)
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(tb)
@@ -365,15 +385,17 @@ class MainWindow(QMainWindow):
             tb.addAction(a)
             return a
 
-        act("Open files", QStyle.StandardPixmap.SP_DialogOpenButton, self.open_files, "Ctrl+O")
-        act("Open folder", QStyle.StandardPixmap.SP_DirOpenIcon, self.open_folder, "Ctrl+Shift+O")
+        act(tr("Open files"), QStyle.StandardPixmap.SP_DialogOpenButton, self.open_files, "Ctrl+O")
+        act(tr("Open folder"), QStyle.StandardPixmap.SP_DirOpenIcon, self.open_folder, "Ctrl+Shift+O")
         tb.addSeparator()
-        self.export_act = act("Export…", QStyle.StandardPixmap.SP_DialogSaveButton, self.export_dialog, "Ctrl+E")
-        self.snap_act = act("Save frame", QStyle.StandardPixmap.SP_FileIcon, self.save_frame, "Ctrl+S")
+        self.export_act = act(tr("Export…"), QStyle.StandardPixmap.SP_DialogSaveButton, self.export_dialog, "Ctrl+E")
+        self.snap_act = act(tr("Save frame"), QStyle.StandardPixmap.SP_FileIcon, self.save_frame, "Ctrl+S")
         tb.addSeparator()
-        act("Fit", QStyle.StandardPixmap.SP_TitleBarMaxButton, self.view.fit, "F")
+        act(tr("Fit"), QStyle.StandardPixmap.SP_TitleBarMaxButton, self.view.fit, "F")
         tb.addSeparator()
-        act("About", QStyle.StandardPixmap.SP_MessageBoxInformation, self.about)
+        self.settings_act = act(tr("Settings"), QStyle.StandardPixmap.SP_FileDialogDetailedView,
+                                self.open_settings, "Ctrl+,")
+        act(tr("About"), QStyle.StandardPixmap.SP_MessageBoxInformation, self.about)
 
         t = self.transport
         shift = Qt.KeyboardModifier.ShiftModifier
@@ -393,7 +415,7 @@ class MainWindow(QMainWindow):
             (Qt.Key.Key_Home, t.first),
             (Qt.Key.Key_End, t.last),
             (Qt.Key.Key_I, lambda: self.invert_cb.toggle()),
-            (Qt.Key.Key_R, lambda: self.preset_combo.setCurrentText("dicom") or self._apply_preset("dicom")),
+            (Qt.Key.Key_R, lambda: self._apply_preset("dicom")),
         ):
             a = QAction(self)
             a.setShortcut(QKeySequence(key))
@@ -404,7 +426,7 @@ class MainWindow(QMainWindow):
         self.series_list = QListWidget()
         self.series_list.setIconSize(QPixmap(64, 64).size())
         self.series_list.currentRowChanged.connect(self.select_series)
-        dock = QDockWidget("Series", self)
+        dock = QDockWidget(tr("Series"), self)
         dock.setWidget(self.series_list)
         dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable)
         self.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
@@ -413,12 +435,13 @@ class MainWindow(QMainWindow):
         w = QWidget()
         form = QFormLayout(w)
         self.plane_combo = QComboBox()
-        self.plane_combo.currentTextChanged.connect(self._on_plane)
-        form.addRow("Plane", self.plane_combo)
+        self.plane_combo.currentIndexChanged.connect(lambda _: self._on_plane(self.plane_combo.currentData()))
+        form.addRow(tr("Plane"), self.plane_combo)
         self.preset_combo = QComboBox()
-        self.preset_combo.addItems(WINDOW_CHOICES)
-        self.preset_combo.textActivated.connect(self._apply_preset)
-        form.addRow("Window", self.preset_combo)
+        for name in WINDOW_CHOICES:
+            self.preset_combo.addItem(tr(name), name)
+        self.preset_combo.activated.connect(lambda i: self._apply_preset(self.preset_combo.itemData(i)))
+        form.addRow(tr("Window"), self.preset_combo)
         self.center_spin = QDoubleSpinBox()
         self.width_spin = QDoubleSpinBox()
         for sp in (self.center_spin, self.width_spin):
@@ -427,20 +450,20 @@ class MainWindow(QMainWindow):
             sp.setKeyboardTracking(False)
             sp.valueChanged.connect(self._on_window_spin)
         self.width_spin.setMinimum(1)
-        form.addRow("Center", self.center_spin)
-        form.addRow("Width", self.width_spin)
-        self.invert_cb = QCheckBox("Invert")
+        form.addRow(tr("Center"), self.center_spin)
+        form.addRow(tr("Width"), self.width_spin)
+        self.invert_cb = QCheckBox(tr("Invert"))
         self.invert_cb.toggled.connect(self._on_invert)
         form.addRow(self.invert_cb)
-        hint = QLabel("Wheel / ← →: frames · Shift+← → or PgUp/PgDn: ±10\n"
-                      "Space: play/pause · J / K / L: back / pause / forward\n"
-                      "Home / End: first / last · Ctrl+wheel: zoom\n"
-                      "Left drag: pan · Right drag: window · F: fit")
+        hint = QLabel(tr("Wheel / ← →: frames · Shift+← → or PgUp/PgDn: ±10\n"
+                         "Space: play/pause · J / K / L: back / pause / forward\n"
+                         "Home / End: first / last · Ctrl+wheel: zoom\n"
+                         "Left drag: pan · Right drag: window · F: fit"))
         hint.setStyleSheet("color: gray;")
         form.addRow(hint)
 
         self.info_table = QTableWidget(0, 2)
-        self.info_table.setHorizontalHeaderLabels(["Property", "Value"])
+        self.info_table.setHorizontalHeaderLabels([tr("Property"), tr("Value")])
         self.info_table.verticalHeader().setVisible(False)
         self.info_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.info_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -448,9 +471,9 @@ class MainWindow(QMainWindow):
         box = QWidget()
         v = QVBoxLayout(box)
         v.addWidget(w)
-        v.addWidget(QLabel("Technical metadata (no patient data shown)"))
+        v.addWidget(QLabel(tr("Technical metadata (no patient data shown)")))
         v.addWidget(self.info_table, 1)
-        dock = QDockWidget("Display", self)
+        dock = QDockWidget(tr("Display"), self)
         dock.setWidget(box)
         dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
@@ -480,18 +503,18 @@ class MainWindow(QMainWindow):
         return task
 
     def open_files(self) -> None:
-        files, _ = QFileDialog.getOpenFileNames(self, "Open files", self._last_dir)
+        files, _ = QFileDialog.getOpenFileNames(self, tr("Open files"), self._last_dir)
         if files:
             self.open_paths([Path(f) for f in files])
 
     def open_folder(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "Open folder", self._last_dir)
+        d = QFileDialog.getExistingDirectory(self, tr("Open folder"), self._last_dir)
         if d:
             self.open_paths([Path(d)])
 
     def open_paths(self, paths: list[Path], wait: bool = False) -> None:
         self._last_dir = str(paths[0] if paths[0].is_dir() else paths[0].parent)
-        task = self.run_task(lambda: load(paths), self._on_loaded, "Reading files…")
+        task = self.run_task(lambda: load(paths), self._on_loaded, tr("Reading files…"))
         if wait:  # used by tests / command line
             task.wait()
             QApplication.processEvents()
@@ -499,31 +522,40 @@ class MainWindow(QMainWindow):
     def _on_loaded(self, result) -> None:
         series, other = result
         if not series:
-            _message(self, QMessageBox.Icon.Information, "No supported images found.")
+            _message(self, QMessageBox.Icon.Information, tr("No supported images found."))
             return
         self.transport.pause()
         self.series, self.states, self.reformats = series, {}, {}
+        self._populate_list()
+        self.series_list.setCurrentRow(0)
+        msg = tr("{n} series loaded", n=len(series))
+        if other:
+            msg += tr(", {n} unsupported file(s) ignored", n=len(other))
+        unmaskable = sum(s.mask_status == UNAVAILABLE for s in series)
+        if unmaskable:
+            msg += " · " + tr("{n} series may contain burned-in text that cannot be hidden automatically",
+                              n=unmaskable)
+        self.statusBar().showMessage(msg, 10000)
+
+    def _populate_list(self) -> None:
+        self.series_list.blockSignals(True)
         self.series_list.clear()
-        for s in series:
+        for s in self.series:
             desc = str(s.info.get("series_description") or "")[:40]
-            text = f"{s.label}\n{s.kind} · {s.num_frames or '?'} fr · {s.modality or s.info.get('format', '')}"
+            text = tr("{label}\n{kind} · {n} fr · {modality}", label=s.label, kind=tr(s.kind),
+                      n=s.num_frames or "?", modality=s.modality or s.info.get("format", ""))
             item = QListWidgetItem(text + (f"\n{desc}" if desc else ""))
             item.setIcon(self._thumbnail(s))
             self.series_list.addItem(item)
-        self._set_enabled(True)
-        self.series_list.setCurrentRow(0)
-        msg = f"{len(series)} series loaded"
-        if other:
-            msg += f", {len(other)} unsupported file(s) ignored"
-        if any(s.burned_in_risk for s in series):
-            msg += " · some series may contain burned-in patient text"
-        self.statusBar().showMessage(msg, 8000)
+        self.series_list.blockSignals(False)
+        self._set_enabled(bool(self.series))
 
     def _thumbnail(self, s: Series) -> QIcon:
         if s.frames is None:
             return self.style().standardIcon(QStyle.StandardPixmap.SP_MediaPlay)
         try:
-            pix = render_frame(s, s.num_frames // 2, resolve_window(s, "dicom") if not s.is_color else None)
+            pix = render_frame(s, s.num_frames // 2, resolve_window(s, "dicom") if not s.is_color else None,
+                               mask=self.hide_text)
             img = to_pil(pix, s.pixel_aspect)
             img.thumbnail((64, 64))
             return QIcon(QPixmap.fromImage(to_qimage(np.asarray(img))))
@@ -553,7 +585,7 @@ class MainWindow(QMainWindow):
         base = self.series[row]
         if base.frames is None:
             self.view.clear()
-            self.run_task(base.ensure_decoded, lambda _: self._show_series(), "Decoding video…")
+            self.run_task(base.ensure_decoded, lambda _: self._show_series(), tr("Decoding video…"))
             return
         self._show_series()
 
@@ -562,8 +594,9 @@ class MainWindow(QMainWindow):
         st = self.state
         self.plane_combo.blockSignals(True)
         self.plane_combo.clear()
-        self.plane_combo.addItems(available_planes(base))
-        self.plane_combo.setCurrentText(st.plane)
+        for plane in available_planes(base):
+            self.plane_combo.addItem(tr(plane), plane)
+        self.plane_combo.setCurrentIndex(max(0, self.plane_combo.findData(st.plane)))
         self.plane_combo.blockSignals(False)
         self._activate_plane(st.plane)
 
@@ -584,7 +617,7 @@ class MainWindow(QMainWindow):
         gray = not s.is_color
         for wdg in (self.preset_combo, self.center_spin, self.width_spin, self.invert_cb):
             wdg.setEnabled(gray)
-        self.preset_combo.setCurrentText(st.preset)
+        self.preset_combo.setCurrentIndex(max(0, self.preset_combo.findData(st.preset)))
         self._sync_window_widgets()
         self.invert_cb.blockSignals(True)
         self.invert_cb.setChecked(s.invert if st.invert is None else st.invert)
@@ -617,34 +650,45 @@ class MainWindow(QMainWindow):
         s, st = self.current, self.state
         if s is None or s.frames is None:
             return
-        pix = render_frame(s, st.frame, st.window, st.invert)
+        pix = render_frame(s, st.frame, st.window, st.invert, mask=self.hide_text)
         self.view.set_image(to_qimage(pix), s.pixel_aspect)
-        if (st.window, st.invert) != getattr(self, "_preview_key", None):
-            self._preview_key = (st.window, st.invert)
+        key = (st.window, st.invert, self.hide_text)
+        if key != getattr(self, "_preview_key", None):
+            self._preview_key = key
             self.transport.invalidate_previews()
+
+    @property
+    def hide_text(self) -> bool:
+        """Black out burned-in text on screen (ultrasound with known image regions)."""
+        return not self.settings.show_burned_text
 
     def _preview(self, index: int) -> QImage | None:
         """Thumbnail of ``index`` with the current window, for the slider hover preview."""
         s, st = self.current, self.state
         if s is None or s.frames is None:
             return None
-        img = to_pil(render_frame(s, index, st.window, st.invert), s.pixel_aspect)
+        img = to_pil(render_frame(s, index, st.window, st.invert, mask=self.hide_text), s.pixel_aspect)
         img.thumbnail((PREVIEW_SIZE, PREVIEW_SIZE))
         return to_qimage(np.asarray(img))
 
     def _fill_info(self, s: Series) -> None:
-        rows = [("Kind", s.kind), ("Plane", s.plane), ("Frames", s.num_frames),
-                ("Size", f"{s.shape[1]} × {s.shape[0]}")]
+        rows = [(tr("Kind"), tr(s.kind)), (tr("Plane"), tr(s.plane)), (tr("Frames"), s.num_frames),
+                (tr("Size"), f"{s.shape[1]} × {s.shape[0]}")]
         if s.spacing:
-            rows.append(("Spacing (mm)", " / ".join(f"{v:g}" for v in s.spacing)))
+            rows.append((tr("Spacing (mm)"), " / ".join(f"{v:g}" for v in s.spacing)))
         if s.fps:
-            rows.append(("Frame rate", f"{s.fps:.2f}"))
+            rows.append((tr("Frame rate"), f"{s.fps:.2f}"))
         if s.default_window:
-            rows.append(("Stored window", f"C {s.default_window[0]:g} / W {s.default_window[1]:g}"))
-        if s.burned_in_risk:
-            rows.append(("Burned-in text", "possible"))
+            rows.append((tr("Stored window"), f"C {s.default_window[0]:g} / W {s.default_window[1]:g}"))
+        if s.mask_status == AVAILABLE:
+            state = tr("hidden") if self.hide_text else tr("shown (can be hidden)")
+            rows.append((tr("Burned-in text"), state))
+        elif s.mask_status == UNAVAILABLE:
+            rows.append((tr("Burned-in text"), tr("possible, cannot be hidden automatically: {reason}",
+                                                    reason=tr(s.mask_reason))))
         skip = {"plane_axes", "rows", "columns", "frames"}
-        rows += [(k.replace("_", " ").capitalize(), v) for k, v in s.info.items() if k not in skip and v not in ("", None, [])]
+        rows += [(tr(k.replace("_", " ").capitalize()), v)
+                 for k, v in s.info.items() if k not in skip and v not in ("", None, [])]
         self.info_table.setRowCount(len(rows))
         for i, (k, v) in enumerate(rows):
             self.info_table.setItem(i, 0, QTableWidgetItem(str(k)))
@@ -658,8 +702,8 @@ class MainWindow(QMainWindow):
             return
         self.state.preset = name
         self.state.window = resolve_window(self.current, name)
-        if self.preset_combo.currentText() != name:
-            self.preset_combo.setCurrentText(name)
+        if self.preset_combo.currentData() != name:
+            self.preset_combo.setCurrentIndex(self.preset_combo.findData(name))
         self._sync_window_widgets()
         self.render()
 
@@ -694,12 +738,15 @@ class MainWindow(QMainWindow):
         if s is None or s.frames is None or r < 0:
             self.value_label.clear()
             return
+        if self.hide_text and s.keep_regions and not region_mask(s.shape, s.keep_regions)[r, c]:
+            self.value_label.setText(f"x {c}  y {r}  ·  " + tr("hidden area"))
+            return
         v = s.frames[self.state.frame][r, c]
         if s.is_color:
             text = f"RGB {tuple(int(x) for x in v)}"
         else:
             unit = " HU" if s.modality == "CT" else ""
-            text = f"value {float(v):g}{unit}"
+            text = tr("value {v}", v=f"{float(v):g}{unit}")
         self.value_label.setText(f"x {c}  y {r}  ·  {text}")
 
     # ----------------------------------------------------------------- export
@@ -709,27 +756,29 @@ class MainWindow(QMainWindow):
         if s is None:
             return
         name = f"{safe_name(s.label)}_{self.state.frame + 1:04d}.png"
-        path, _ = QFileDialog.getSaveFileName(self, "Save frame", str(Path(self._last_dir) / name),
+        path, _ = QFileDialog.getSaveFileName(self, tr("Save frame"), str(Path(self._last_dir) / name),
                                               "PNG (*.png);;JPEG (*.jpg);;TIFF (*.tiff)")
         if not path:
             return
-        pix = render_frame(s, self.state.frame, self.state.window, self.state.invert)
+        pix = render_frame(s, self.state.frame, self.state.window, self.state.invert, mask=self.settings.anonymize)
         to_pil(pix, s.pixel_aspect).save(path)
-        self.statusBar().showMessage(f"Saved {Path(path).name}", 5000)
+        self.statusBar().showMessage(tr("Saved {name}", name=Path(path).name), 5000)
 
     def export_dialog(self) -> None:
         if not self.series:
             return
-        dlg = ExportDialog(self, len(self.series), str(Path(self._last_dir) / "medconv_export"))
+        dlg = ExportDialog(self, len(self.series), str(Path(self._last_dir) / "medconv_export"),
+                           anonymize=self.settings.anonymize)
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         fmts = dlg.chosen_formats()
         if not fmts:
-            _message(self, QMessageBox.Icon.Warning, "Choose at least one format.")
+            _message(self, QMessageBox.Icon.Warning, tr("Choose at least one format."))
             return
         out = Path(dlg.outdir.text()).expanduser()
         opts = dict(scale=dlg.scale.value(), fps=dlg.fps.value() or None, fix_aspect=dlg.aspect.isChecked(),
-                    depth=dlg.depth.currentData(), video_codec=dlg.codec.currentData())
+                    depth=dlg.depth.currentData(), video_codec=dlg.codec.currentData(),
+                    anonymize=dlg.anonymize.isChecked())
         if dlg.scope_current.isChecked():
             try:  # report impossible combinations before starting
                 plan_export(self.current, fmts, opts["depth"], opts["video_codec"])
@@ -754,28 +803,71 @@ class MainWindow(QMainWindow):
 
         def done(result):
             paths, notes = result
-            self.statusBar().showMessage(f"Exported {len(paths)} file(s) to {out}", 8000)
+            self.statusBar().showMessage(tr("Exported {n} file(s) to {path}", n=len(paths), path=out), 8000)
             self.last_export = paths
             if notes:
                 _message(self, QMessageBox.Icon.Information, "\n".join(notes))
 
-        task = self.run_task(work, done, "Exporting…")
+        task = self.run_task(work, done, tr("Exporting…"))
         if wait:
             task.wait()
             QApplication.processEvents()
 
     def about(self) -> None:
-        QMessageBox.about(
-            self,
-            "About medconv",
-            f"<b>medconv {__version__}</b><br>Viewer and converter for medical imaging files.<br><br>"
-            f"<b>{DISCLAIMER}.</b> Images may be resampled, windowed and compressed; "
-            "they are for viewing, teaching and sharing only.<br><br>"
-            "Everything runs locally: no data leaves this computer.<br>"
-            "Exported PNG/JPEG/MP4 files contain no DICOM metadata, but text burned into the "
-            "pixels (common in ultrasound) is not removed.<br><br>"
-            "Open-source components and their licenses: see THIRD_PARTY_NOTICES.md.",
-        )
+        paragraphs = [
+            tr("Viewer and converter for medical imaging files."),
+            f"<b>{disclaimer()}.</b> " + tr("Images may be resampled, windowed and compressed; "
+                                            "they are for viewing, teaching and sharing only."),
+            tr("Everything runs locally: no data leaves this computer."),
+            tr("Exported files contain no DICOM metadata. With anonymization on (Settings), text burned "
+               "into ultrasound images is blacked out when the file records its image regions."),
+            tr("Open-source components and their licenses: see THIRD_PARTY_NOTICES.md."),
+        ]
+        QMessageBox.about(self, tr("About medconv"),
+                          f"<b>medconv {__version__}</b><br>" + "<br><br>".join(paragraphs))
+
+    # ----------------------------------------------------------------- settings
+
+    def open_settings(self) -> None:
+        dlg = SettingsDialog(self, self.settings)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            self.apply_settings(dlg.result_settings())
+
+    def apply_settings(self, new: Settings) -> "MainWindow":
+        """Store ``new``; a language change rebuilds the window with the series still loaded."""
+        old_language = self.settings.language
+        self.settings = new
+        save_settings(new)
+        if new.language != old_language:
+            apply_language(new.language)
+            return self._rebuild()
+        if self.current is not None:
+            self._fill_info(self.current)
+            self.render()
+            self._populate_thumbnails()
+        return self
+
+    def _populate_thumbnails(self) -> None:
+        for i, s in enumerate(self.series):
+            item = self.series_list.item(i)
+            if item is not None:
+                item.setIcon(self._thumbnail(s))
+
+    def _rebuild(self) -> "MainWindow":
+        new = MainWindow(self.settings)
+        new.setGeometry(self.geometry())
+        new.series, new.states, new.reformats = self.series, self.states, self.reformats
+        new._last_dir = self._last_dir
+        new._populate_list()
+        row = self.current_idx
+        _WINDOWS.append(new)
+        new.show()
+        if row >= 0:
+            new.series_list.setCurrentRow(row)
+        self.close()
+        if self in _WINDOWS:
+            _WINDOWS.remove(self)
+        return new
 
     def closeEvent(self, event) -> None:  # noqa: N802
         self.transport.pause()
@@ -784,11 +876,16 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, language: str | None = None) -> int:
     argv = sys.argv if argv is None else argv
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName("medconv")
-    win = MainWindow()
+    settings = load_settings()
+    if language:  # --lang on the command line wins for this session
+        settings.language = language
+    apply_language(settings.language)
+    win = MainWindow(settings)
+    _WINDOWS.append(win)
     win.show()
     paths = [Path(a) for a in argv[1:] if not a.startswith("-")]
     if paths:

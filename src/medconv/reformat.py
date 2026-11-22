@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from .i18n import N_
 from .model import Series
 
 PLANES = ("acquired", "axial", "coronal", "sagittal")
@@ -65,6 +66,6 @@ def reformat(series: Series, plane: str) -> Series:
         plane=plane,
         keep_regions=None,
         mask_status="unavailable" if series.burned_in_risk else series.mask_status,
-        mask_reason="regions apply to the acquired plane only" if series.burned_in_risk else "",
+        mask_reason=N_("regions apply to the acquired plane only") if series.burned_in_risk else "",
         info={**series.info, "frames": out.shape[0], "rows": out.shape[1], "columns": out.shape[2]},
     )

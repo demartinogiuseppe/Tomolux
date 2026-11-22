@@ -26,6 +26,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..i18n import tr
+
 SPEEDS = (0.25, 0.5, 1.0, 2.0, 4.0)
 PREVIEW_SIZE = 160
 
@@ -160,28 +162,28 @@ class TransportBar(QWidget):
         self._reverse_icon = reverse_icon
         self._pause_icon = st.standardIcon(QStyle.StandardPixmap.SP_MediaPause)
 
-        self.first_btn = button(QStyle.StandardPixmap.SP_MediaSkipBackward, "First frame (Home)", self.first)
+        self.first_btn = button(QStyle.StandardPixmap.SP_MediaSkipBackward, tr("First frame (Home)"), self.first)
         self.back_btn = button(QStyle.StandardPixmap.SP_MediaSeekBackward,
-                               "Previous frame (←), hold to repeat", lambda: self.step(-1), repeat=True)
-        self.reverse_btn = button(reverse_icon, "Play backwards (J)", self.toggle_reverse)
-        self.play_btn = button(play_icon, "Play / pause (Space, L / K)", self.toggle_play)
-        self.stop_btn = button(QStyle.StandardPixmap.SP_MediaStop, "Stop and rewind to the first frame", self.stop)
+                               tr("Previous frame (←), hold to repeat"), lambda: self.step(-1), repeat=True)
+        self.reverse_btn = button(reverse_icon, tr("Play backwards (J)"), self.toggle_reverse)
+        self.play_btn = button(play_icon, tr("Play / pause (Space, L / K)"), self.toggle_play)
+        self.stop_btn = button(QStyle.StandardPixmap.SP_MediaStop, tr("Stop and rewind to the first frame"), self.stop)
         self.fwd_btn = button(QStyle.StandardPixmap.SP_MediaSeekForward,
-                              "Next frame (→), hold to repeat", lambda: self.step(1), repeat=True)
-        self.last_btn = button(QStyle.StandardPixmap.SP_MediaSkipForward, "Last frame (End)", self.last)
-        self.loop_btn = button(QStyle.StandardPixmap.SP_BrowserReload, "Loop", lambda: None, checkable=True)
+                              tr("Next frame (→), hold to repeat"), lambda: self.step(1), repeat=True)
+        self.last_btn = button(QStyle.StandardPixmap.SP_MediaSkipForward, tr("Last frame (End)"), self.last)
+        self.loop_btn = button(QStyle.StandardPixmap.SP_BrowserReload, tr("Loop"), lambda: None, checkable=True)
         self.loop_btn.setChecked(True)
 
         self.speed = QComboBox()
         self.speed.addItems([f"{s:g}×" for s in SPEEDS])
         self.speed.setCurrentIndex(SPEEDS.index(1.0))
-        self.speed.setToolTip("Playback speed")
+        self.speed.setToolTip(tr("Playback speed"))
         self.speed.currentIndexChanged.connect(self._restart_clock)
         self.fps = QDoubleSpinBox()
         self.fps.setRange(0.1, 240)
         self.fps.setValue(15)
         self.fps.setSuffix(" fps")
-        self.fps.setToolTip("Frame rate (from the file when known)")
+        self.fps.setToolTip(tr("Frame rate (from the file when known)"))
         self.fps.valueChanged.connect(self._restart_clock)
 
         self.slider = ScrubSlider()

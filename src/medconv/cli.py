@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__
 from .export import ALL_FORMATS, DEPTHS, export_series
-from .i18n import LANGUAGES, env_language, set_language, tr
+from .i18n import LANGUAGES, N_, env_language, set_language, tr
 from .loader import collect_files, load
 from .masking import AVAILABLE, UNAVAILABLE
 from .reformat import PLANES, available_planes, reformat
@@ -24,6 +24,10 @@ def _warn_fmt(message, category, filename, lineno, file=None, line=None):
 
 
 warnings.formatwarning = _warn_fmt
+
+# row names of `medconv info`, translated when printed
+_INFO_ROWS = [N_("modality"), N_("syntax"), N_("size"), N_("spacing mm"), N_("fps"), N_("window"),
+              N_("pixel aspect"), N_("description"), N_("files"), N_("burned-in")]
 
 
 def cmd_info(args) -> int:
