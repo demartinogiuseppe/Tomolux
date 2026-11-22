@@ -140,7 +140,8 @@ def qt(out: Path, sources: Path) -> str:
 def itk(out: Path) -> str:
     import SimpleITK as sitk
 
-    version = sitk.Version.ITKVersionString()
+    v = sitk.Version
+    version = f"{v.ITKMajorVersion()}.{v.ITKMinorVersion()}.{v.ITKPatchVersion()}"  # ITKVersionString is "5.4"
     data = fetch(
         f"https://github.com/InsightSoftwareConsortium/ITK/releases/download/v{version}/InsightToolkit-{version}.tar.gz",
         f"https://github.com/InsightSoftwareConsortium/ITK/archive/refs/tags/v{version}.tar.gz",
