@@ -141,10 +141,10 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
             _missing(f"packaging/licenses/{name}")
 
     datas = [(str(p), str(Path("licenses") / p.relative_to(out).parent)) for p in out.rglob("*") if p.is_file()]
-    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "README.md"):
+    for name in ("LICENSE", "DISCLAIMER.md", "THIRD_PARTY_NOTICES.md", "README.md"):
         datas.append((str(root / name), "."))
     datas.append((str(root / "packaging" / "BUNDLE_LICENSE.txt"), "."))
-    for name in ("LEGAL.md", "SECURITY.md"):
+    for name in ("LEGAL.md", "SECURITY.md", "DISCLAIMER.it.md"):
         datas.append((str(root / "docs" / name), "docs"))
     return datas
 

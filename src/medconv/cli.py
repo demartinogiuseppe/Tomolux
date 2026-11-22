@@ -388,9 +388,28 @@ def add_export_options(sp) -> None:
     )
 
 
+def cmd_terms(_args) -> int:
+    from .terms import terms_text
+
+    print(terms_text())
+    return 0
+
+
+def short_terms() -> str:
+    return tr("Not a medical device, not for diagnostic use. Provided as is, without warranty: see 'medconv terms'.")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="medconv", description=tr("Medical imaging viewer and converter."))
-    p.add_argument("--version", action="version", version=f"medconv {__version__}")
+    p = argparse.ArgumentParser(
+        prog="medconv",
+        description=tr("Medical imaging viewer and converter."),
+        epilog=short_terms(),
+    )
+    p.add_argument(
+        "--version",
+        action="version",
+        version=f"medconv {__version__}\n" + short_terms(),
+    )
     p.add_argument(
         "--lang", choices=sorted(LANGUAGES), help=tr("interface language (default: English, or MEDCONV_LANG)")
     )
@@ -484,6 +503,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--show-patient-data", action="store_true", help=tr("also show names, dates, IDs and other identifying values")
     )
     sp.set_defaults(func=cmd_tags)
+
+    sp = sub.add_parser("terms", help=tr("show the terms of use (not a medical device, no warranty)"))
+    sp.set_defaults(func=cmd_terms)
 
     sp = sub.add_parser("selftest", help=tr("check that every component of this installation works"))
     sp.add_argument("--gui", action="store_true", help=tr("also test the desktop player"))

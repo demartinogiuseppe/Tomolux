@@ -27,6 +27,10 @@ Contents:
 it and start `medconv-view` (the player) or use `medconv` (the command line) from the
 same folder. Nothing else needs to be installed. On first start:
 
+- the player shows the **terms of use** ([DISCLAIMER.md](../../DISCLAIMER.md)): medconv is not a
+  medical device, is provided "as is" without warranty, and you are responsible for how you
+  use it and for checking what you share. It starts only if you accept them;
+
 - **Windows**: SmartScreen may warn about an unknown publisher: *More info → Run anyway*.
 - **macOS**: right-click the app → *Open*, the first time only.
 

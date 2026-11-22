@@ -29,6 +29,7 @@ class Settings:
     language: str = DEFAULT_LANGUAGE
     anonymize: bool = True  # exports hide burned-in text in ultrasound images
     show_burned_text: bool = False  # the viewer shows burned-in text
+    accepted_terms: str = ""  # TERMS_VERSION the user accepted at first start
 
 
 def _store() -> QSettings:
@@ -53,6 +54,7 @@ def load_settings() -> Settings:
         language=lang if lang in LANGUAGES else DEFAULT_LANGUAGE,
         anonymize=_bool(st.value("anonymize"), True),
         show_burned_text=_bool(st.value("show_burned_text"), False),
+        accepted_terms=str(st.value("accepted_terms", "") or ""),
     )
 
 
@@ -61,6 +63,7 @@ def save_settings(s: Settings) -> None:
     st.setValue("language", s.language)
     st.setValue("anonymize", s.anonymize)
     st.setValue("show_burned_text", s.show_burned_text)
+    st.setValue("accepted_terms", s.accepted_terms)
     st.sync()
 
 
@@ -93,6 +96,7 @@ class SettingsDialog(QDialog):
         self.language = QComboBox()
         for code, name in LANGUAGES.items():
             self.language.addItem(name, code)
+        self._accepted_terms = current.accepted_terms
         self.language.setCurrentIndex(self.language.findData(current.language))
         form.addRow(tr("Language"), self.language)
 
@@ -129,4 +133,5 @@ class SettingsDialog(QDialog):
             language=self.language.currentData(),
             anonymize=self.anonymize.isChecked(),
             show_burned_text=self.show_text.isChecked(),
+            accepted_terms=self._accepted_terms,
         )

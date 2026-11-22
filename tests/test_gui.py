@@ -249,7 +249,7 @@ def test_settings_defaults_and_persistence(app, tmp_path):
     save_settings(Settings("it", False, True))
     assert load_settings() == Settings("it", False, True)
     stored = (tmp_path / "settings.ini").read_text()
-    assert set(re.findall(r"^(\w+)=", stored, re.M)) == {"language", "anonymize", "show_burned_text"}
+    assert set(re.findall(r"^(\w+)=", stored, re.M)) == {"language", "anonymize", "show_burned_text", "accepted_terms"}
     assert "/" not in stored.replace("\\\\", "")  # no paths are ever stored
 
 
@@ -361,3 +361,32 @@ def test_nuclear_medicine_opens_with_a_colour_map(app, tmp_path):
     win.colormap_combo.setCurrentIndex(win.colormap_combo.findData("gray"))  # the user's choice is kept
     assert win.state.colormap == "gray"
     win.close()
+
+
+@pytest.mark.parametrize("button", ["I accept", "Quit"])
+def test_terms_must_be_accepted_at_first_start(app, button):
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QMessageBox
+
+    from medconv.gui.app import accept_terms
+
+    def click():
+        for w in QApplication.topLevelWidgets():
+            if isinstance(w, QMessageBox) and w.isVisible():
+                assert "not a medical device" in w.informativeText()
+                assert "as is" in w.informativeText()
+                next(b for b in w.buttons() if b.text() == button).click()
+                return
+        QTimer.singleShot(50, click)
+
+    QTimer.singleShot(50, click)
+    assert accept_terms() is (button == "I accept")
+
+
+def test_accepted_terms_survive_the_settings_dialog(app):
+    from medconv.gui.settings import Settings, SettingsDialog, load_settings, save_settings
+
+    save_settings(Settings(accepted_terms="1"))
+    dlg = SettingsDialog(None, load_settings())
+    save_settings(dlg.result_settings())
+    assert load_settings().accepted_terms == "1"

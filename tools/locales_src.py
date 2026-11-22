@@ -1223,6 +1223,45 @@ T: dict[str, tuple[str, str, str, str]] = {
         "{n} archivo(s) nuevo(s): convirtiendo {m} serie(s)",
     ),
     # ------------------------------------------------------------------ export messages
+    "medconv is not a medical device and must not be used for diagnosis, treatment or any other clinical decision. Displayed and exported images may be altered (windowed, resampled, compressed): always keep the original files.": (
+        "medconv non è un dispositivo medico e non deve essere usato per diagnosi, terapie o altre decisioni cliniche. Le immagini mostrate ed esportate possono essere alterate (finestrate, ricampionate, compresse): conserva sempre i file originali.",
+        "medconv n'est pas un dispositif médical et ne doit pas être utilisé pour un diagnostic, un traitement ou toute autre décision clinique. Les images affichées et exportées peuvent être modifiées (fenêtrées, rééchantillonnées, compressées) : conservez toujours les fichiers originaux.",
+        "medconv ist kein Medizinprodukt und darf nicht für Diagnosen, Behandlungen oder andere klinische Entscheidungen verwendet werden. Angezeigte und exportierte Bilder können verändert sein (gefenstert, neu abgetastet, komprimiert): Bewahren Sie immer die Originaldateien auf.",
+        "medconv no es un dispositivo médico y no debe usarse para diagnóstico, tratamiento ni ninguna otra decisión clínica. Las imágenes mostradas y exportadas pueden estar alteradas (con ventana, remuestreadas, comprimidas): conserve siempre los archivos originales.",
+    ),
+    "The software is provided \u201cas is\u201d, without warranty of any kind, and may contain bugs. To the extent permitted by law, the authors accept no liability for any damage or loss arising from its use, from improper use, or from errors in the software or its output.": (
+        "Il software è fornito \u201ccosì com'è\u201d, senza garanzie di alcun tipo, e può contenere errori. Nei limiti consentiti dalla legge, gli autori non si assumono alcuna responsabilità per danni o perdite derivanti dal suo uso, da usi impropri o da errori del software o dei suoi risultati.",
+        "Le logiciel est fourni \u00ab tel quel \u00bb, sans garantie d'aucune sorte, et peut contenir des erreurs. Dans les limites permises par la loi, les auteurs déclinent toute responsabilité pour tout dommage ou perte résultant de son utilisation, d'une utilisation inappropriée ou d'erreurs du logiciel ou de ses résultats.",
+        "Die Software wird \u201ewie besehen\u201c ohne jegliche Gewährleistung bereitgestellt und kann Fehler enthalten. Soweit gesetzlich zulässig, übernehmen die Autoren keine Haftung für Schäden oder Verluste aus ihrer Nutzung, aus unsachgemäßer Nutzung oder aus Fehlern der Software oder ihrer Ergebnisse.",
+        "El software se proporciona \u201ctal cual\u201d, sin garantía de ningún tipo, y puede contener errores. En la medida permitida por la ley, los autores no asumen ninguna responsabilidad por daños o pérdidas derivados de su uso, de un uso indebido o de errores del software o de sus resultados.",
+    ),
+    "You are responsible for checking exported and anonymized files before sharing them, and for complying with the law on personal and health data (e.g. GDPR).": (
+        "Sei responsabile di controllare i file esportati e anonimizzati prima di condividerli e di rispettare la normativa su dati personali e sanitari (ad es. GDPR).",
+        "Vous êtes responsable de vérifier les fichiers exportés et anonymisés avant de les partager, et de respecter la loi sur les données personnelles et de santé (p. ex. RGPD).",
+        "Sie sind dafür verantwortlich, exportierte und anonymisierte Dateien vor dem Teilen zu prüfen und das Recht zu personenbezogenen und Gesundheitsdaten (z. B. DSGVO) einzuhalten.",
+        "Usted es responsable de revisar los archivos exportados y anonimizados antes de compartirlos, y de cumplir la ley sobre datos personales y de salud (p. ej. RGPD).",
+    ),
+    "Full terms: DISCLAIMER.md, included with the software.": (
+        "Condizioni complete: DISCLAIMER.md, incluso con il software.",
+        "Conditions complètes : DISCLAIMER.md, fourni avec le logiciel.",
+        "Vollständige Bedingungen: DISCLAIMER.md, im Lieferumfang der Software.",
+        "Condiciones completas: DISCLAIMER.md, incluido con el software.",
+    ),
+    "Terms of use": ("Condizioni d'uso", "Conditions d'utilisation", "Nutzungsbedingungen", "Condiciones de uso"),
+    "I accept": ("Accetto", "J'accepte", "Ich stimme zu", "Acepto"),
+    "Quit": ("Esci", "Quitter", "Beenden", "Salir"),
+    "Not a medical device, not for diagnostic use. Provided as is, without warranty: see 'medconv terms'.": (
+        "Non è un dispositivo medico, non per uso diagnostico. Fornito così com'è, senza garanzie: vedi 'medconv terms'.",
+        "Pas un dispositif médical, pas pour un usage diagnostique. Fourni tel quel, sans garantie : voir 'medconv terms'.",
+        "Kein Medizinprodukt, nicht für diagnostische Zwecke. Ohne Gewährleistung bereitgestellt: siehe 'medconv terms'.",
+        "No es un dispositivo médico, no apto para uso diagnóstico. Se proporciona tal cual, sin garantía: vea 'medconv terms'.",
+    ),
+    "show the terms of use (not a medical device, no warranty)": (
+        "mostra le condizioni d'uso (non è un dispositivo medico, nessuna garanzia)",
+        "afficher les conditions d'utilisation (pas un dispositif médical, aucune garantie)",
+        "Nutzungsbedingungen anzeigen (kein Medizinprodukt, keine Gewährleistung)",
+        "mostrar las condiciones de uso (no es un dispositivo médico, sin garantía)",
+    ),
     "{label}: single image, video formats skipped": (
         "{label}: immagine singola, formati video saltati",
         "{label} : image unique, formats vidéo ignorés",

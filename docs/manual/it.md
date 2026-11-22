@@ -27,6 +27,10 @@ Indice:
 estrailo e avvia `medconv-view` (il player), oppure usa `medconv` (riga di comando) dalla
 stessa cartella. Non serve installare altro. Al primo avvio:
 
+- il player mostra le **condizioni d'uso** ([DISCLAIMER.it.md](../DISCLAIMER.it.md)): medconv non è
+  un dispositivo medico, è fornito "così com'è" senza garanzie, e sei responsabile di come lo usi
+  e di controllare ciò che condividi. Si avvia solo se le accetti;
+
 - **Windows**: SmartScreen può segnalare un editore sconosciuto: *Ulteriori informazioni → Esegui comunque*.
 - **macOS**: clic destro sull'app → *Apri*, solo la prima volta.
 

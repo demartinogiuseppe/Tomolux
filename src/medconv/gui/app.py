@@ -121,6 +121,22 @@ def disclaimer() -> str:
     return tr("Not a medical device — not for diagnostic use")
 
 
+def accept_terms(parent: QWidget | None = None) -> bool:
+    """Terms of use at first start: True if the user accepts them."""
+    from ..terms import terms_paragraphs
+
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Warning)
+    box.setWindowTitle(tr("Terms of use"))
+    box.setText("<b>" + disclaimer() + "</b>")
+    box.setInformativeText("\n\n".join(terms_paragraphs()))
+    accept = box.addButton(tr("I accept"), QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(tr("Quit"), QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(accept)
+    box.exec()
+    return box.clickedButton() is accept
+
+
 # --------------------------------------------------------------------------- helpers
 
 
@@ -1441,6 +1457,8 @@ class MainWindow(QMainWindow):
             QApplication.processEvents()
 
     def about(self) -> None:
+        from ..terms import terms_paragraphs
+
         paragraphs = [
             tr("Viewer and converter for medical imaging files."),
             f"<b>{disclaimer()}.</b> "
@@ -1451,6 +1469,7 @@ class MainWindow(QMainWindow):
                 "into ultrasound images is blacked out when the file records its image regions."
             ),
             tr("Open-source components and their licenses: see THIRD_PARTY_NOTICES.md."),
+            *terms_paragraphs()[1:],
         ]
         QMessageBox.about(self, tr("About medconv"), f"<b>medconv {__version__}</b><br>" + "<br><br>".join(paragraphs))
 
@@ -1513,6 +1532,13 @@ def main(argv: list[str] | None = None, language: str | None = None) -> int:
     if language:  # --lang on the command line wins for this session
         settings.language = language
     apply_language(settings.language)
+    from ..terms import TERMS_VERSION
+
+    if settings.accepted_terms != TERMS_VERSION:
+        if not accept_terms():
+            return 0
+        settings.accepted_terms = TERMS_VERSION
+        save_settings(settings)
     win = MainWindow(settings)
     _WINDOWS.append(win)
     win.show()

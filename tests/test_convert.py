@@ -238,3 +238,14 @@ def test_auto_scale_uses_the_displayed_size():
     s = Series(label="pt", modality="PT", kind="volume", frames=frames, pixel_aspect=2.5 / 5.3)
     assert auto_scale(s) == 4.0  # shown as 145 x 128
     assert auto_scale(s, fix_aspect=False) == 1.0  # 307 pixels without the correction
+
+
+def test_cli_states_terms(capsys):
+    from medconv.cli import main
+
+    assert main(["terms"]) == 0
+    out = capsys.readouterr().out
+    assert "not a medical device" in out and "as is" in out and "no liability" in out
+    with pytest.raises(SystemExit):
+        main(["--version"])
+    assert "Not a medical device" in capsys.readouterr().out

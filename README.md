@@ -4,8 +4,14 @@ Viewer and converter for medical imaging files. It reads DICOM (ultrasound, CT, 
 nuclear medicine, angiography, endoscopy, ...), NIfTI, Analyze, MGH, NRRD, MetaImage,
 Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP4 / GIF**.
 
-> **Not a medical device — not for diagnostic use.** Output is for viewing, teaching and
-> sharing. Always keep the original files. See [docs/LEGAL.md](docs/LEGAL.md).
+> **Not a medical device — not for diagnostic or clinical use.** Output is for viewing,
+> teaching and sharing, and may be altered (windowed, resampled, compressed): always keep the
+> original files. medconv is provided **"as is", without warranty of any kind**; to the
+> extent permitted by law the authors accept **no liability** for damage arising from its
+> use, from improper use or from bugs. You are responsible for checking anonymized output and
+> for complying with privacy law. Using it means accepting the
+> [terms of use](DISCLAIMER.md) ([italiano](docs/DISCLAIMER.it.md)). See also
+> [docs/LEGAL.md](docs/LEGAL.md).
 
 ![The medconv player (synthetic CT phantom)](docs/manual/img/player.png)
 

@@ -4,6 +4,11 @@
 lawyer or your data protection officer check them before any use beyond personal
 or professional use on your own computer.*
 
+**Terms of use:** [DISCLAIMER.md](../DISCLAIMER.md) ([italiano](DISCLAIMER.it.md)): not a
+medical device, provided "as is" without warranty, no liability for improper use or bugs to
+the extent permitted by law. The player asks every user to accept them at first start;
+`medconv terms` prints them.
+
 ## 1. Intended purpose: not a medical device
 
 medconv is a **viewer and format converter**. Its stated intended purpose is viewing,
@@ -22,6 +27,9 @@ treatment decisions or any other medical purpose.
   exams" would give it a medical intended purpose.
 - What the code does to stay on the safe side:
   - the window title, status bar and About box say "Not a medical device — not for diagnostic use";
+  - the player shows the terms of use at first start and cannot be used without accepting them;
+  - the command line states them in `--help`, `--version` and `medconv terms`;
+  - exported PDF contact sheets carry a "not a medical device" footer;
   - the README states the same intended purpose;
   - no measurement, annotation, CAD or AI features (these push software towards
     Class IIa or higher).

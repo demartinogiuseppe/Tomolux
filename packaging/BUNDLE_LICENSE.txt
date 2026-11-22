@@ -33,5 +33,7 @@ Patents and trademarks
 H.264 and HEVC are covered by patents; this free, non-commercial software includes no
 patent licence (see THIRD_PARTY_NOTICES.md). DICOM is a registered trademark of NEMA.
 
-NOT A MEDICAL DEVICE. Not for diagnostic use. Provided "as is", without warranty of
-any kind (see the licences).
+NOT A MEDICAL DEVICE. Not for diagnostic or clinical use. Provided "as is", without
+warranty of any kind; to the extent permitted by law the authors accept no liability for
+damage arising from its use, from improper use or from bugs. Terms of use: DISCLAIMER.md
+(Italian: docs/DISCLAIMER.it.md).
