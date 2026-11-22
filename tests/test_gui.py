@@ -224,7 +224,7 @@ def test_export_dialog_depth_options(app, ct_series, tmp_path, monkeypatch):
     win.open_paths([folder], wait=True)
     dlg = gui_app.ExportDialog(win, 1, str(tmp_path))
     dlg.formats["jpg"].setChecked(True)
-    dlg.depth.setCurrentIndex(dlg.depth.findData("full"))
+    dlg.depth_box.setCurrentIndex(dlg.depth_box.findData("full"))
     assert not dlg.formats["jpg"].isChecked()  # JPEG cannot hold 16 bits
     assert not dlg.formats["mp4"].isChecked() and dlg.formats["png"].isChecked()
     out = tmp_path / "e"

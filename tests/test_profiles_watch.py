@@ -119,7 +119,8 @@ def test_export_dialog_profiles(tmp_path, monkeypatch):
     parent = QWidget()
     dlg = ExportDialog(parent, 1, str(tmp_path))
     dlg.profile.setCurrentIndex(dlg.profile.findData("archive"))
-    assert dlg.depth.currentData() == "full" and dlg.formats["mkv"].isChecked() and not dlg.formats["mp4"].isChecked()
+    assert dlg.depth_box.currentData() == "full"
+    assert dlg.formats["mkv"].isChecked() and not dlg.formats["mp4"].isChecked()
     dlg.annotate.setChecked(True)
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("from-dialog", True))
     dlg._save_profile()

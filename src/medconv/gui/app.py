@@ -232,8 +232,9 @@ class ImageView(QGraphicsView):
         x, y = point[0] + 0.5, point[1] + 0.5
         pen = QPen(QColor(0, 200, 255))
         pen.setCosmetic(True)
-        for line in ((x, 0, x, pm.height()), (0, y, pm.width(), y)):
-            item = QGraphicsLineItem(*line, self.item)
+        h, w = float(pm.height()), float(pm.width())
+        for x0, y0, x1, y1 in ((x, 0.0, x, h), (0.0, y, w, y)):
+            item = QGraphicsLineItem(x0, y0, x1, y1, self.item)
             item.setPen(pen)
             self._cross.append(item)
 
@@ -408,7 +409,7 @@ class ExportDialog(QDialog):
             fmt_row.addWidget(cb)
         self.auto = QCheckBox(tr("Auto"))
         self.auto.setToolTip(tr("PNG for single images, MP4 for cine/video, both for volumes"))
-        self.auto.toggled.connect(lambda on: [cb.setEnabled(not on) for cb in self.formats.values()])
+        self.auto.toggled.connect(self._auto_toggled)
         fmt_row.addWidget(self.auto)
         form.addRow(tr("Formats"), fmt_row)
 
@@ -433,22 +434,22 @@ class ExportDialog(QDialog):
         self.aspect.setChecked(True)
         form.addRow(self.aspect)
 
-        self.depth = QComboBox()
+        self.depth_box = QComboBox()
         for key, text in (
             ("8", tr("8-bit — windowed, for viewing and sharing")),
             ("16", tr("16-bit — windowed, smooth gradients (PNG/TIFF, 10-bit MP4)")),
             ("full", tr("16-bit full range — original values, lossless (PNG/TIFF/MKV)")),
             ("float", tr("32-bit float TIFF — exact original values")),
         ):
-            self.depth.addItem(text, key)
-        self.depth.setToolTip(
+            self.depth_box.addItem(text, key)
+        self.depth_box.setToolTip(
             tr(
                 "CT/MR store 12–16 bits per pixel; 8-bit output keeps only the window you see.\n"
                 "Above 8 bits a .json file next to the images explains how to get the "
                 "original values (e.g. HU) back."
             )
         )
-        form.addRow(tr("Bit depth"), self.depth)
+        form.addRow(tr("Bit depth"), self.depth_box)
         self.codec = QComboBox()
         for key, text in (
             ("auto", tr("Automatic")),
@@ -458,7 +459,7 @@ class ExportDialog(QDialog):
         ):
             self.codec.addItem(text, key)
         form.addRow(tr("Video codec"), self.codec)
-        self.depth.currentIndexChanged.connect(self._depth_changed)
+        self.depth_box.currentIndexChanged.connect(self._depth_changed)
         self.anonymize = QCheckBox(tr("Anonymize: hide burned-in text in ultrasound images"))
         self.anonymize.setChecked(anonymize)
         form.addRow(self.anonymize)
@@ -483,9 +484,13 @@ class ExportDialog(QDialog):
         if d:
             self.outdir.setText(d)
 
+    def _auto_toggled(self, on: bool) -> None:
+        for cb in self.formats.values():
+            cb.setEnabled(not on)
+
     def _depth_changed(self) -> None:
         """Pre-select formats that can hold the chosen depth."""
-        depth = self.depth.currentData()
+        depth = self.depth_box.currentData()
         if depth == "8" or self.auto.isChecked():
             return
         allowed = {
@@ -503,7 +508,7 @@ class ExportDialog(QDialog):
         """The dialog's settings as export options (for saving a profile)."""
         return ExportOptions(
             formats=self.chosen_formats() or ["auto"],
-            depth=self.depth.currentData(),
+            depth=self.depth_box.currentData(),
             video_codec=self.codec.currentData(),
             scale=self.scale.value(),
             fps=self.fps.value() or None,
@@ -517,7 +522,7 @@ class ExportDialog(QDialog):
         self.auto.setChecked(auto)
         for f, cb in self.formats.items():
             cb.setChecked(f in opts.formats)
-        self.depth.setCurrentIndex(max(0, self.depth.findData(opts.depth)))
+        self.depth_box.setCurrentIndex(max(0, self.depth_box.findData(opts.depth)))
         self.codec.setCurrentIndex(max(0, self.codec.findData(opts.video_codec)))
         self.scale.setValue(opts.scale)
         self.fps.setValue(opts.fps or 0)
@@ -1049,9 +1054,9 @@ class MainWindow(QMainWindow):
             return
         self.state.frame = index
         self.transport.set_index(index)
-        self.render()
+        self.refresh_view()
 
-    def render(self) -> None:
+    def refresh_view(self) -> None:
         s, st = self.current, self.state
         if s is None or s.frames is None:
             return
@@ -1168,7 +1173,7 @@ class MainWindow(QMainWindow):
         st.slab_mm = self.slab_spin.value()
         st.overlays = self.overlays_cb.isChecked()
         self.slab_spin.setEnabled(self.projection_combo.isEnabled() and st.projection != "none")
-        self.render()
+        self.refresh_view()
 
     def _apply_preset(self, name: str) -> None:
         if self.current is None or self.current.is_color:
@@ -1178,13 +1183,13 @@ class MainWindow(QMainWindow):
         if self.preset_combo.currentData() != name:
             self.preset_combo.setCurrentIndex(self.preset_combo.findData(name))
         self._sync_window_widgets()
-        self.render()
+        self.refresh_view()
 
     def _on_window_spin(self) -> None:
         if self.current is None or self.current.is_color:
             return
         self.state.window = (self.center_spin.value(), max(1.0, self.width_spin.value()))
-        self.render()
+        self.refresh_view()
 
     def _on_window_drag(self, dx: float, dy: float) -> None:
         s, st = self.current, self.state
@@ -1194,12 +1199,12 @@ class MainWindow(QMainWindow):
         step = max(w, 1.0) / 256.0
         st.window = (c - dy * step, max(1.0, w + dx * step * 2))
         self._sync_window_widgets()
-        self.render()
+        self.refresh_view()
 
     def _on_invert(self, on: bool) -> None:
         if self.current is not None:
             self.state.invert = on
-            self.render()
+            self.refresh_view()
 
     def _on_plane(self, plane: str) -> None:
         if plane and self.current_idx >= 0:
@@ -1343,7 +1348,7 @@ class MainWindow(QMainWindow):
 
     def _masks_changed(self, s: Series) -> None:
         self._fill_info(s)
-        self.render()
+        self.refresh_view()
         self.transport.invalidate_previews()
         self._populate_thumbnails()
 
@@ -1380,7 +1385,7 @@ class MainWindow(QMainWindow):
             scale=dlg.scale.value(),
             fps=dlg.fps.value() or None,
             fix_aspect=dlg.aspect.isChecked(),
-            depth=dlg.depth.currentData(),
+            depth=dlg.depth_box.currentData(),
             video_codec=dlg.codec.currentData(),
             anonymize=dlg.anonymize.isChecked(),
             annotations=dlg.annotate.isChecked(),
@@ -1455,7 +1460,7 @@ class MainWindow(QMainWindow):
             return self._rebuild()
         if self.current is not None:
             self._fill_info(self.current)
-            self.render()
+            self.refresh_view()
             self._populate_thumbnails()
         return self
 
