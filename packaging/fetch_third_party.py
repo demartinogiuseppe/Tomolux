@@ -39,10 +39,19 @@ def _text(value) -> str:
     return str(value).strip()
 
 
-def fetch(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "medconv-build"})
-    with urllib.request.urlopen(req, timeout=300) as resp:  # noqa: S310 - fixed https URLs
-        return resp.read()
+def fetch(*urls: str) -> bytes:
+    """The first of these URLs that answers (alternative locations of the same file)."""
+    errors = []
+    for url in urls:
+        req = urllib.request.Request(url, headers={"User-Agent": "medconv-build"})
+        try:
+            with urllib.request.urlopen(req, timeout=300) as resp:  # noqa: S310 - fixed https URLs
+                data = resp.read()
+            print(f"fetched {url} ({len(data) // 1024} KB)", flush=True)
+            return data
+        except Exception as exc:  # noqa: BLE001 - try the next location
+            errors.append(f"{url}: {exc}")
+    raise RuntimeError("could not download:\n  " + "\n  ".join(errors))
 
 
 def licence_files(tar: tarfile.TarFile, dest: Path, keep=lambda path: True) -> int:
@@ -74,7 +83,10 @@ def qt(out: Path, sources: Path) -> str:
     qt_src.mkdir(parents=True, exist_ok=True)
     for module in QT_MODULES:
         name = f"{module}-everywhere-src-{version}.tar.xz"
-        data = fetch(f"https://download.qt.io/official_releases/qt/{major_minor}/{version}/submodules/{name}")
+        data = fetch(
+            f"https://download.qt.io/official_releases/qt/{major_minor}/{version}/submodules/{name}",
+            f"https://download.qt.io/archive/qt/{major_minor}/{version}/submodules/{name}",
+        )
         (qt_src / name).write_bytes(data)
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tar:
             # the SPDX licence texts of the module, and every third-party attribution
@@ -100,7 +112,12 @@ def qt(out: Path, sources: Path) -> str:
         encoding="utf-8",
     )
     name = f"pyside-setup-everywhere-src-{pyside_version}.tar.xz"
-    data = fetch(f"https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{pyside_version}-src/{name}")
+    base = f"QtForPython/pyside6/PySide6-{pyside_version}-src"
+    data = fetch(
+        f"https://download.qt.io/official_releases/{base}/{name}",
+        f"https://download.qt.io/archive/qt-for-python/{base}/{name}",
+        f"https://download.qt.io/official_releases/{base}/pyside-setup-opensource-src-{pyside_version}.tar.xz",
+    )
     (qt_src / name).write_bytes(data)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tar:
         licence_files(tar, dest / "pyside-setup", keep=lambda p: p.startswith("LICENSES/") or p.count("/") == 0)
@@ -111,7 +128,11 @@ def qt(out: Path, sources: Path) -> str:
     if icu:
         major = icu[-1].name.rsplit(".", 1)[-1]
         (dest / "ICU-LICENSE").write_bytes(
-            fetch(f"https://raw.githubusercontent.com/unicode-org/icu/release-{major}-1/icu4c/LICENSE")
+            fetch(
+                f"https://raw.githubusercontent.com/unicode-org/icu/release-{major}-1/icu4c/LICENSE",
+                f"https://raw.githubusercontent.com/unicode-org/icu/release-{major}-2/icu4c/LICENSE",
+                f"https://raw.githubusercontent.com/unicode-org/icu/maint/maint-{major}/icu4c/LICENSE",
+            )
         )
     return f"Qt {version}, PySide6/Shiboken6 {pyside_version}" + (f", ICU {major}" if icu else "")
 
@@ -121,7 +142,8 @@ def itk(out: Path) -> str:
 
     version = sitk.Version.ITKVersionString()
     data = fetch(
-        f"https://github.com/InsightSoftwareConsortium/ITK/releases/download/v{version}/InsightToolkit-{version}.tar.gz"
+        f"https://github.com/InsightSoftwareConsortium/ITK/releases/download/v{version}/InsightToolkit-{version}.tar.gz",
+        f"https://github.com/InsightSoftwareConsortium/ITK/archive/refs/tags/v{version}.tar.gz",
     )
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         n = licence_files(tar, out / "itk", keep=lambda p: p.count("/") == 0 or p.startswith("Modules/ThirdParty/"))
@@ -132,7 +154,10 @@ def gdcm(out: Path) -> str:
     import gdcm as gdcm_module
 
     version = gdcm_module.Version.GetVersion()
-    data = fetch(f"https://github.com/malaterre/GDCM/archive/refs/tags/v{version}.tar.gz")
+    data = fetch(
+        f"https://github.com/malaterre/GDCM/archive/refs/tags/v{version}.tar.gz",
+        f"https://github.com/malaterre/GDCM/archive/refs/tags/{version}.tar.gz",
+    )
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         licence_files(tar, out / "gdcm", keep=lambda p: p.count("/") == 0 or p.startswith("Utilities/"))
     # the python-gdcm wheel also bundles OpenSSL 1.1.1 (libssl/libcrypto)
@@ -158,7 +183,10 @@ def libjpeg_turbo(out: Path) -> str:
     dest.mkdir(parents=True, exist_ok=True)
     for name in ("LICENSE.md", "README.ijg"):
         (dest / name).write_bytes(
-            fetch(f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{version}/{name}")
+            fetch(
+                f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{version}/{name}",
+                f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/main/{name}",
+            )
         )
     return f"libjpeg-turbo {version} (imagecodecs {imagecodecs.__version__})"
 
