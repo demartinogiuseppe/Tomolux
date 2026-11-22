@@ -81,7 +81,12 @@ def qt(out: Path, sources: Path) -> str:
             licence_files(tar, dest / module, keep=lambda p: p.startswith("LICENSES/") or "3rdparty" in p)
             for member in tar.getmembers():
                 if member.isfile() and member.name.endswith("qt_attribution.json"):
-                    entries = json.load(tar.extractfile(member))  # type: ignore[arg-type]
+                    raw = tar.extractfile(member).read().decode("utf-8", "replace")  # type: ignore[union-attr]
+                    try:  # some files have raw control characters in their strings
+                        entries = json.loads(raw, strict=False)
+                    except json.JSONDecodeError:
+                        attributions.append(f"(unparsed) {member.name.split('/', 1)[-1]}\n{raw}\n")
+                        continue
                     for e in entries if isinstance(entries, list) else [entries]:
                         attributions.append(
                             f"{_text(e.get('Name', '?'))} {_text(e.get('Version', ''))}\n"
