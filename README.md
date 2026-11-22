@@ -15,7 +15,31 @@ Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP
 | 2 | More inputs: NIfTI/Analyze/MGH, NRRD/MetaImage, Interfile, plain video; MPR reformats | done |
 | 3 | Desktop player (PySide6): series browser, scroll/cine playback, window/level, planes, export | done |
 
-## Install
+## Download (no installation needed)
+
+Standalone apps that include everything (Python, Qt, ffmpeg, all decoders) are built by
+GitHub Actions for **Windows (x64)**, **macOS (Apple Silicon)** and **Linux (x64)**:
+- *Actions → build apps → latest run → Artifacts*;
+- for tagged versions, *Releases*.
+
+| System | Unpack, then start | Command line tool |
+|---|---|---|
+| Windows | `medconv\medconv-view.exe` | `medconv\medconv.exe` |
+| macOS | `medconv.app` | `medconv.app/Contents/MacOS/medconv` |
+| Linux | `medconv/medconv-view` | `medconv/medconv` |
+
+- The apps are **not code-signed**, so the system warns the first time:
+  - **Windows** SmartScreen: *More info → Run anyway*.
+  - **macOS**: right-click the app → *Open*, or run
+    `xattr -dr com.apple.quarantine medconv.app`.
+- About 220 MB to download, about 700 MB unpacked.
+- `medconv selftest` (or `medconv-view --self-test`) checks every component of the
+  installation.
+- **Licence of the bundle**: the app contains GPL-3.0 components (the 12-bit JPEG decoder
+  and ffmpeg), so the bundle is distributed under GPL-3.0, while medconv's own source code
+  stays MIT. Every licence text is included; see `BUNDLE_LICENSE.txt` inside the app.
+
+## Install from source
 
 ```bash
 python -m venv .venv && . .venv/bin/activate

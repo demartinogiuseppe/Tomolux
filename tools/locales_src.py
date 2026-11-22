@@ -435,6 +435,14 @@ T: dict[str, tuple[str, str, str, str]] = {
     "Study {n}": ("Studio {n}", "Étude {n}", "Studie {n}", "Estudio {n}"),
     "Other files": ("Altri file", "Autres fichiers", "Andere Dateien", "Otros archivos"),
     "({n} series)": ("({n} serie)", "({n} séries)", "({n} Serien)", "({n} series)"),
+    "check that every component of this installation works": (
+        "verifica che ogni componente di questa installazione funzioni",
+        "vérifier que chaque composant de cette installation fonctionne",
+        "prüfen, ob jede Komponente dieser Installation funktioniert",
+        "comprobar que cada componente de esta instalación funciona"),
+    "also test the desktop player": (
+        "verifica anche il player desktop", "tester aussi le lecteur de bureau",
+        "auch den Desktop-Player testen", "probar también el reproductor de escritorio"),
     # ------------------------------------------------------------------ export messages
     "{label}: colour/video data is 8-bit; exported at depth 8": (
         "{label}: i dati a colori/video sono a 8 bit; esportati a profondità 8",

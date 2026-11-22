@@ -139,6 +139,12 @@ def cmd_view(args) -> int:
     return gui_main(["medconv"] + [str(p) for p in args.inputs], language=args.lang)
 
 
+def cmd_selftest(args) -> int:
+    from .selftest import run
+
+    return 0 if run(gui=args.gui) else 1
+
+
 def cmd_anonymize(args) -> int:
     import secrets
 
@@ -225,6 +231,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--keep-pixels", action="store_true",
                     help=tr("do not remove burned-in text from ultrasound pixel data"))
     sp.set_defaults(func=cmd_anonymize)
+    sp = sub.add_parser("selftest", help=tr("check that every component of this installation works"))
+    sp.add_argument("--gui", action="store_true", help=tr("also test the desktop player"))
+    sp.set_defaults(func=cmd_selftest)
     return p
 
 

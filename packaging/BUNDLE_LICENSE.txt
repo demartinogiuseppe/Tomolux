@@ -1,0 +1,31 @@
+medconv standalone application: licence of this bundle
+=======================================================
+
+medconv's own source code is released under the MIT licence (LICENSE).
+
+This standalone application also contains third-party programs and libraries so that
+it runs without installing anything. The complete list, with versions and licences,
+is in THIRD_PARTY_NOTICES.md, and each component's licence text is in the
+"licenses" folder.
+
+Because the bundle includes GPL-3.0 components (the libjpeg 9 decoder used for 12-bit
+JPEG Extended DICOM, and the ffmpeg executable built with x264/x265), this bundle as a
+whole is distributed under the GNU General Public License, version 3 (GPL-3.0.txt).
+The Qt libraries are used under the GNU Lesser General Public License v3
+(LGPL-3.0.txt). They are kept as separate shared libraries in this folder and can be
+replaced with compatible builds.
+
+Corresponding source code:
+- medconv: the repository this application was built from (see README.md);
+- Python packages: the source distributions on https://pypi.org for the versions
+  listed in licenses/VERSIONS.txt;
+- ffmpeg: https://ffmpeg.org/download.html, for the version shown in
+  licenses/ffmpeg-version.txt. The build configuration is printed in the same file;
+- Qt: https://download.qt.io/official_releases/qt/ for the version in
+  licenses/VERSIONS.txt.
+
+On request, the person who gave you this application must provide the corresponding
+source code for at least three years, as required by GPL-3.0 section 6.
+
+NOT A MEDICAL DEVICE. Not for diagnostic use. Provided "as is", without warranty of
+any kind (see the licences).

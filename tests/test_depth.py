@@ -147,3 +147,14 @@ def test_cli_depth_and_sidecar_has_no_patient_data(ct_series, tmp_path):
     text = next(out.glob("*.json")).read_text()
     assert "Rossi" not in text and "PID" not in text and "Ospedale" not in text
     assert main(["convert", str(folder), "-o", str(out), "-d", "16", "-f", "jpg"]) == 1
+
+
+@pytest.mark.parametrize("w,h", [(48, 32), (128, 8), (1, 1), (33, 17), (500, 3)])
+def test_hevc_odd_sizes_do_not_crash(tmp_path, w, h):
+    from medconv.video import VideoWriter
+
+    vw = VideoWriter(tmp_path / "v.mp4", w, h, 10, "h265", sixteen_bit=True)
+    for v in (0, 30000, 65535):
+        vw.add(np.full((h, w), v, np.uint16))
+    vw.close()
+    assert read_gray16(tmp_path / "v.mp4").shape[0] == 3

@@ -964,6 +964,10 @@ class MainWindow(QMainWindow):
 
 def main(argv: list[str] | None = None, language: str | None = None) -> int:
     argv = sys.argv if argv is None else argv
+    if "--self-test" in argv:  # used to verify the standalone app
+        from ..selftest import run
+
+        return 0 if run(gui=True) else 1
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName("medconv")
     settings = load_settings()

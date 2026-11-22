@@ -24,6 +24,11 @@ own license. Versions are the ones the project was tested with.
 
 - **Personal use** (installing and running it yourself): no obligations beyond keeping these notices.
 - **Redistributing medconv's source** (e.g. on GitHub): fine under MIT; dependencies are not included.
+- **The standalone apps built by `.github/workflows/build.yml`** include all of the
+  components above, `[jpeg12]` included. They are therefore distributed under **GPL-3.0**.
+  Each app contains `BUNDLE_LICENSE.txt`, the full GPL/LGPL texts, every package's own
+  licence file, `licenses/VERSIONS.txt` and the ffmpeg build configuration. Qt stays as
+  replaceable shared libraries (onedir build).
 - **Redistributing a bundled app** (PyInstaller, installer, Docker image, ...):
   - the ffmpeg binary is GPL-3.0: ship its license and offer its source
     (or swap it for an LGPL build without x264/x265);

@@ -79,6 +79,10 @@ class VideoWriter:
         self.sixteen = sixteen_bit
         self.pad = codec != "ffv1"  # 4:2:0 needs even dimensions
         self.W, self.H = (_even(width), _even(height)) if self.pad else (width, height)
+        if codec == "h265":
+            # x265 crashes or rejects some small/odd sizes (e.g. 48x32, 128x8): pad to
+            # multiples of 16, at least 64x64 (edge pixels are repeated)
+            self.W, self.H = max(64, -(-width // 16) * 16), max(64, -(-height // 16) * 16)
         params = ["-map_metadata", "-1"]
         if codec == "h264":
             vcodec, pix_out = "libx264", "yuv420p"
