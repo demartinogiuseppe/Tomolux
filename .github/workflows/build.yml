@@ -85,8 +85,9 @@ jobs:
           path: out/*
           retention-days: 30
 
+  # Always collects the apps of the three builds (so every run checks that step);
+  # notes and publishing happen only for a version tag.
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -99,7 +100,15 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Check the collected apps
+        shell: bash
+        run: |
+          ls -la out
+          for n in windows-x64.zip macos-arm64.zip linux-x64.tar.gz; do
+            test -s "out/medconv-$n" || { echo "::error::missing medconv-$n"; exit 1; }
+          done
       - name: Release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         env:
           TAG: ${{ inputs.release || github.ref_name }}
         run: |
@@ -113,6 +122,7 @@ jobs:
           fi
           printf '\n---\nNot a medical device: not for diagnostic use. See docs/LEGAL.md.\n' >> notes.md
       - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release || github.ref_name }}
