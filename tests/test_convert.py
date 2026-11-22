@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 import numpy as np
 import pydicom
 import pytest
@@ -177,6 +179,8 @@ def test_cli_anonymize_random_salt_and_temp_cleanup(ct_series, h264_dicom, tmp_p
 
     s = load([h264_dicom])[0][0]
     tmpdir = s.video_file.parent
-    assert tmpdir.exists() and (tmpdir.stat().st_mode & 0o077) == 0
+    assert tmpdir.exists()
+    if os.name == "posix":
+        assert (tmpdir.stat().st_mode & 0o077) == 0  # private to the user
     tempfiles.cleanup()
     assert not tmpdir.exists()

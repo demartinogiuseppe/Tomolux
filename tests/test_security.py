@@ -73,7 +73,10 @@ def test_interfile_cannot_read_files_outside_its_folder(tmp_path, secret):
 def test_interfile_symlink_out_of_folder_is_rejected(tmp_path, secret):
     scan = tmp_path / "scan"
     scan.mkdir()
-    (scan / "data.i33").symlink_to(secret)
+    try:
+        (scan / "data.i33").symlink_to(secret)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks need extra privileges on this system")
     (scan / "a.hv").write_text(
         "!INTERFILE :=\n!name of data file := data.i33\n!matrix size [1] := 4\n"
         "!matrix size [2] := 4\n!number of bytes per pixel := 1\n"
