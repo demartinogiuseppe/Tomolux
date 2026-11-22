@@ -445,7 +445,10 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
                     warnings.warn(f"skipping {p.name}: {exc}")
             if not decoded:
                 continue
-            frames = np.stack(decoded).astype(np.float32)
+            frames = np.empty((len(decoded), rows, cols), np.float32)  # no extra copies
+            for i, f in enumerate(decoded):
+                frames[i] = f
+            del decoded
         first = used[0][1]
         positions = [_slice_position(h) for _, h in used]
         gap = None
