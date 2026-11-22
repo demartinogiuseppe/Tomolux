@@ -1,0 +1,170 @@
+"""Licence texts and sources of components whose wheels do not carry them.
+
+Run in CI (needs internet) in an environment with the app's packages installed:
+
+    python packaging/fetch_third_party.py OUTDIR
+
+OUTDIR/licenses/   goes into every app (collect_licenses.py copies it):
+  qt/               Qt licence texts and the attributions of the third-party code inside Qt
+  itk/              ITK (inside SimpleITK) and its third-party modules
+  gdcm/             GDCM and the libraries it bundles, OpenSSL included
+  libjpeg-turbo/    the JPEG library inside imagecodecs
+  versions.txt      the versions these texts were taken from
+OUTDIR/sources/    attached to each release next to the apps:
+  qt-sources/       the Qt modules and PySide6/Shiboken6 sources (LGPL-3.0), as released
+
+Everything is taken from the exact versions installed here, so the texts match the apps.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import re
+import shutil
+import sys
+import tarfile
+import urllib.request
+from pathlib import Path
+
+LICENSE_FILE = re.compile(r"^(LICEN[CS]E|COPYING|COPYRIGHT|NOTICE|README\.ijg)([._-].*)?$", re.IGNORECASE)
+# Qt modules whose libraries or plugins are in the apps
+QT_MODULES = ("qtbase", "qtsvg", "qtimageformats", "qtwayland")
+
+
+def fetch(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "medconv-build"})
+    with urllib.request.urlopen(req, timeout=300) as resp:  # noqa: S310 - fixed https URLs
+        return resp.read()
+
+
+def licence_files(tar: tarfile.TarFile, dest: Path, keep=lambda path: True) -> int:
+    """Copy every licence-like file of an archive, keeping its relative path."""
+    count = 0
+    for member in tar.getmembers():
+        name = member.name.split("/", 1)[-1]  # drop the top folder
+        if not member.isfile() or not keep(name) or not LICENSE_FILE.match(Path(name).name):
+            continue
+        data = tar.extractfile(member)
+        if data is None:
+            continue
+        target = dest / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data.read())
+        count += 1
+    return count
+
+
+def qt(out: Path, sources: Path) -> str:
+    from PySide6 import __version__ as pyside_version
+    from PySide6.QtCore import qVersion
+
+    version = qVersion()
+    major_minor = ".".join(version.split(".")[:2])
+    dest = out / "qt"
+    attributions: list[str] = []
+    qt_src = sources / "qt-sources"
+    qt_src.mkdir(parents=True, exist_ok=True)
+    for module in QT_MODULES:
+        name = f"{module}-everywhere-src-{version}.tar.xz"
+        data = fetch(f"https://download.qt.io/official_releases/qt/{major_minor}/{version}/submodules/{name}")
+        (qt_src / name).write_bytes(data)
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tar:
+            # the SPDX licence texts of the module, and every third-party attribution
+            licence_files(tar, dest / module, keep=lambda p: p.startswith("LICENSES/") or "3rdparty" in p)
+            for member in tar.getmembers():
+                if member.isfile() and member.name.endswith("qt_attribution.json"):
+                    entries = json.load(tar.extractfile(member))  # type: ignore[arg-type]
+                    for e in entries if isinstance(entries, list) else [entries]:
+                        attributions.append(
+                            f"{e.get('Name', '?')} {e.get('Version', '')}\n"
+                            f"  in {module} ({member.name.split('/', 1)[-1].rsplit('/', 1)[0]})\n"
+                            f"  licence: {e.get('License', '?')} ({e.get('LicenseId', '')})\n"
+                            f"  {e.get('Copyright', '').strip()}\n"
+                        )
+    (dest / "THIRD-PARTY-ATTRIBUTIONS.txt").write_text(
+        f"Third-party code inside Qt {version} (from the qt_attribution.json files of its sources)\n\n"
+        + "\n".join(attributions),
+        encoding="utf-8",
+    )
+    name = f"pyside-setup-everywhere-src-{pyside_version}.tar.xz"
+    data = fetch(
+        f"https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-{pyside_version}-src/{name}"
+    )
+    (qt_src / name).write_bytes(data)
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:xz") as tar:
+        licence_files(tar, dest / "pyside-setup", keep=lambda p: p.startswith("LICENSES/") or p.count("/") == 0)
+    # the PySide6 wheels for Linux also carry ICU
+    from PySide6 import __file__ as pyside_init
+
+    icu = sorted(Path(pyside_init).parent.glob("Qt/lib/libicuuc.so.*"))
+    if icu:
+        major = icu[-1].name.rsplit(".", 1)[-1]
+        (dest / "ICU-LICENSE").write_bytes(
+            fetch(f"https://raw.githubusercontent.com/unicode-org/icu/release-{major}-1/icu4c/LICENSE")
+        )
+    return f"Qt {version}, PySide6/Shiboken6 {pyside_version}" + (f", ICU {major}" if icu else "")
+
+
+def itk(out: Path) -> str:
+    import SimpleITK as sitk
+
+    version = sitk.Version.ITKVersionString()
+    data = fetch(
+        f"https://github.com/InsightSoftwareConsortium/ITK/releases/download/v{version}/InsightToolkit-{version}.tar.gz"
+    )
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        n = licence_files(
+            tar, out / "itk", keep=lambda p: p.count("/") == 0 or p.startswith("Modules/ThirdParty/")
+        )
+    return f"ITK {version} ({n} files; SimpleITK {sitk.Version.VersionString()})"
+
+
+def gdcm(out: Path) -> str:
+    import gdcm as gdcm_module
+
+    version = gdcm_module.Version.GetVersion()
+    data = fetch(f"https://github.com/malaterre/GDCM/archive/refs/tags/v{version}.tar.gz")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        licence_files(tar, out / "gdcm", keep=lambda p: p.count("/") == 0 or p.startswith("Utilities/"))
+    # the python-gdcm wheel also bundles OpenSSL 1.1.1 (libssl/libcrypto)
+    openssl = ""
+    for lib in Path(gdcm_module.__file__).resolve().parents[1].glob("python_gdcm*/*"):
+        m = re.search(r"(1\.1\.1[a-z]?)", lib.name)
+        if m and ("ssl" in lib.name or "crypto" in lib.name):
+            openssl = m.group(1)
+    if not openssl:  # macOS / Windows wheels name the libraries differently: take the newest 1.1.1
+        openssl = "1.1.1w"
+    tag = "OpenSSL_" + openssl.replace(".", "_")
+    (out / "gdcm" / "OpenSSL-LICENSE").write_bytes(
+        fetch(f"https://raw.githubusercontent.com/openssl/openssl/{tag}/LICENSE")
+    )
+    return f"GDCM {version}, OpenSSL {openssl} licence"
+
+
+def libjpeg_turbo(out: Path) -> str:
+    import imagecodecs
+
+    version = imagecodecs.jpeg8_version().split()[-1].split("/")[0]  # "libjpeg_turbo 3.2.1/8.0"
+    dest = out / "libjpeg-turbo"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("LICENSE.md", "README.ijg"):
+        (dest / name).write_bytes(fetch(f"https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/{version}/{name}"))
+    return f"libjpeg-turbo {version} (imagecodecs {imagecodecs.__version__})"
+
+
+def main(argv: list[str]) -> int:
+    out = Path(argv[0])
+    if out.exists():
+        shutil.rmtree(out)
+    lic, src = out / "licenses", out / "sources"
+    lic.mkdir(parents=True)
+    src.mkdir(parents=True)
+    lines = [qt(lic, src), itk(lic), gdcm(lic), libjpeg_turbo(lic)]
+    (lic / "versions.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

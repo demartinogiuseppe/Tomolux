@@ -66,6 +66,10 @@ case "$OS" in
   macos) X265_FLAGS+=(-DENABLE_ASSEMBLY=OFF -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0) ;;
   windows) GENERATOR="MSYS Makefiles" ;;
 esac
+# CMake 4 refuses the OLD behaviour of two policies that x265's CMakeLists still sets;
+# the NEW behaviour is fine for this build. (The archived source is the unmodified tree;
+# this script, included with it, makes the same change.)
+sed -i.orig -e '/cmake_policy(SET CMP0025 OLD)/d' -e '/cmake_policy(SET CMP0054 OLD)/d' "$SRC/x265/source/CMakeLists.txt"
 mkdir -p "$SRC/x265/build-medconv"
 cd "$SRC/x265/build-medconv"
 cmake -G "$GENERATOR" "${X265_FLAGS[@]}" ../source

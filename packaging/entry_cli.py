@@ -3,7 +3,11 @@
 import multiprocessing
 import sys
 
-from medconv.cli import main
+from bundled_ffmpeg import use_bundled_ffmpeg
+
+use_bundled_ffmpeg()  # before medconv imports imageio-ffmpeg
+
+from medconv.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()  # the isolated decoder worker runs this executable
