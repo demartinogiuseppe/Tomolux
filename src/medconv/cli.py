@@ -12,7 +12,7 @@ from . import __version__
 from .export import ALL_FORMATS, DEPTHS, export_series
 from .i18n import LANGUAGES, N_, env_language, set_language, tr
 from .loader import collect_files, load
-from .masking import AVAILABLE, UNAVAILABLE
+from .masking import AVAILABLE, UNAVAILABLE, normalize_rect, parse_rect
 from .reformat import PLANES, available_planes, reformat
 from .render import CT_PRESETS, WINDOW_MODES
 from .security import printable
@@ -81,6 +81,13 @@ def cmd_info(args) -> int:
     return 0
 
 
+def _rect(text: str):
+    try:
+        return parse_rect(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
 def _parse_window(text: str | None):
     if text is None:
         return None
@@ -101,6 +108,7 @@ def cmd_convert(args) -> int:
         return 2
     invert = True if args.invert else (False if args.no_invert else None)
     anonymize = not args.no_anonymize
+    manual = list(args.mask or [])
     failures = 0
     unmasked: list[str] = []
     jobs = []
@@ -110,6 +118,16 @@ def cmd_convert(args) -> int:
                 continue
             jobs.append(reformat(s, plane) if plane != "acquired" else s)
     for s in jobs:
+        if manual and s.plane == "acquired":
+            rows, cols = s.shape
+            for rect in manual:
+                try:
+                    s.hide_regions.append(normalize_rect(rect, (rows, cols)))
+                except ValueError:
+                    print(
+                        tr("warning: {label}: mask {rect} is outside the image", label=s.label, rect=rect),
+                        file=sys.stderr,
+                    )
         if isinstance(window, str) and window in CT_PRESETS and s.modality not in ("CT", ""):
             print(
                 tr(
@@ -202,7 +220,9 @@ def cmd_anonymize(args) -> int:
     for n, src in enumerate(files, 1):
         dst = args.output / f"IM{n:05d}.dcm"
         try:
-            status = anonymize_file(src, dst, salt=salt, mask_pixels=not args.keep_pixels)
+            status = anonymize_file(
+                src, dst, salt=salt, mask_pixels=not args.keep_pixels, extra_masks=list(args.mask or [])
+            )
         except Exception as exc:  # noqa: BLE001
             errors += 1
             print(tr("error: {label}: {message}", label=printable(src), message=printable(exc)), file=sys.stderr)
@@ -284,6 +304,13 @@ def build_parser() -> argparse.ArgumentParser:
         help=tr("reformat volumes (repeatable): acquired (default), axial, coronal, sagittal"),
     )
     sp.add_argument(
+        "--mask",
+        action="append",
+        type=_rect,
+        metavar="X0,Y0,X1,Y1",
+        help=tr("black out this rectangle (pixels, inclusive) in every image; repeatable"),
+    )
+    sp.add_argument(
         "--no-anonymize", action="store_true", help=tr("keep burned-in text in ultrasound images (default: masked)")
     )
     sp.add_argument("-v", "--verbose", action="store_true", help=tr("list skipped files"))
@@ -302,6 +329,13 @@ def build_parser() -> argparse.ArgumentParser:
             "secret used to remap UIDs; reuse it to keep UIDs consistent across runs "
             "(default: random per run, or MEDCONV_SALT)"
         ),
+    )
+    sp.add_argument(
+        "--mask",
+        action="append",
+        type=_rect,
+        metavar="X0,Y0,X1,Y1",
+        help=tr("black out this rectangle (pixels, inclusive) in every image; repeatable"),
     )
     sp.add_argument(
         "--keep-pixels", action="store_true", help=tr("do not remove burned-in text from ultrasound pixel data")

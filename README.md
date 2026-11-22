@@ -185,6 +185,14 @@ image is, and everything outside them is blacked out. No OCR is involved.
   regions (image resized after acquisition), plain videos and screenshots are
   **reported, never guessed**: check those by eye before sharing.
 - Text that the scanner draws *inside* the image area (measurements, depth scale) is kept.
+- **Manual masks** cover everything else: ultrasound without regions, screenshots,
+  endoscopy, or text inside the image area.
+  - **Player**: *Mask area* (M), then drag a rectangle. The area is hidden in every frame,
+    on screen and in exports. The button's menu has *Undo last mask* (Ctrl+Z),
+    *Clear masks* and *Apply to all series of the same size* (useful for exams from the
+    same scanner).
+  - **Command line**: `--mask x0,y0,x1,y1` (pixels, repeatable). It works with `convert`,
+    and with `anonymize`, where the rectangles are also written into the DICOM pixel data.
 
 ### Languages
 

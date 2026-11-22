@@ -20,7 +20,7 @@ from pydicom.dataset import Dataset
 from pydicom.pixels import apply_color_lut
 from pydicom.uid import MPEGTransferSyntaxes, generate_uid
 
-from .masking import apply_mask, ultrasound_regions
+from .masking import Region, mask_pixels, normalize_rect, ultrasound_regions
 
 REMOVE = [
     "PatientID",
@@ -131,11 +131,13 @@ MASKED = "masked"  # text outside the ultrasound regions was blacked out in the 
 UNMASKED = "unmasked"  # burned-in text may remain (no usable regions, video, or masking disabled)
 
 
-def mask_pixel_data(ds: Dataset) -> tuple[bool, str]:
-    """Black out pixels outside the Ultrasound Regions, in place. Returns (done, reason)."""
+def mask_pixel_data(ds: Dataset, extra: list[Region] | None = None) -> tuple[bool, str]:
+    """Black out burned-in text in place: outside the Ultrasound Regions and inside the
+    manual rectangles ``extra``. Returns (done, reason)."""
     rows, cols = int(ds.get("Rows", 0) or 0), int(ds.get("Columns", 0) or 0)
     regions, reason = ultrasound_regions(ds, rows, cols)
-    if not regions:
+    hide = [normalize_rect(r, (rows, cols)) for r in extra or []]
+    if not regions and not hide:
         return False, reason
     ts = getattr(getattr(ds, "file_meta", None), "TransferSyntaxUID", None)
     if ts in MPEGTransferSyntaxes:
@@ -155,16 +157,19 @@ def mask_pixel_data(ds: Dataset) -> tuple[bool, str]:
     fill = (1 << bits) - 1 if photometric == "MONOCHROME1" else 0  # displayed as black
     if int(ds.get("PixelRepresentation", 0) or 0) == 1 and photometric.startswith("MONO"):
         fill = int(arr.min()) if photometric == "MONOCHROME2" else int(arr.max())
-    arr = apply_mask(arr, regions, fill, multiframe=int(ds.get("NumberOfFrames", 1) or 1) > 1)
+    arr = mask_pixels(arr, regions, hide, fill, multiframe=int(ds.get("NumberOfFrames", 1) or 1) > 1)
     ds.set_pixel_data(arr, photometric, bits, generate_instance_uid=False)
     return True, ""
 
 
-def anonymize_file(src: Path, dst: Path, salt: str = "medconv", mask_pixels: bool = True) -> str:
+def anonymize_file(
+    src: Path, dst: Path, salt: str = "medconv", mask_pixels: bool = True, extra_masks: list[Region] | None = None
+) -> str:
     """Write a de-identified copy; returns CLEAN, MASKED or UNMASKED (see above).
 
     With ``mask_pixels`` (default), ultrasound images with valid Ultrasound Regions get
-    the burned-in text outside those regions removed from the pixel data.
+    the burned-in text outside those regions removed from the pixel data, and any
+    ``extra_masks`` rectangles (x0, y0, x1, y1) are blacked out in every image.
     """
     ds = pydicom.dcmread(src)
     risky = str(ds.get("BurnedInAnnotation", "")).upper() == "YES" or (
@@ -173,12 +178,12 @@ def anonymize_file(src: Path, dst: Path, salt: str = "medconv", mask_pixels: boo
     )
     status = CLEAN if not risky else UNMASKED
     if mask_pixels and "PixelData" in ds:
-        done, _reason = mask_pixel_data(ds)
+        done, _reason = mask_pixel_data(ds, extra_masks)
         if done:
             status = MASKED
     anonymize_dataset(ds, salt=salt)
     if status == MASKED:
-        ds.DeidentificationMethod = "medconv; US text outside image regions removed"  # LO: max 64
+        ds.DeidentificationMethod = "medconv; burned-in text areas blacked out"  # LO: max 64
     dst.parent.mkdir(parents=True, exist_ok=True)
     ds.save_as(dst, enforce_file_format=True)
     return status

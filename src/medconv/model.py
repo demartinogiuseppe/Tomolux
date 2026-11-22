@@ -44,6 +44,7 @@ class Series:
     plane: str = "acquired"
     burned_in_risk: bool = False
     keep_regions: list[tuple[int, int, int, int]] | None = None  # ultrasound image areas
+    hide_regions: list[tuple[int, int, int, int]] = field(default_factory=list)  # manual masks
     mask_status: str = "not_needed"  # see medconv.masking
     mask_reason: str = ""
     video_file: Path | None = None
@@ -64,7 +65,8 @@ class Series:
 
     @property
     def can_mask(self) -> bool:
-        return bool(self.keep_regions)
+        """Something can be blacked out: ultrasound regions and/or manual masks."""
+        return bool(self.keep_regions) or bool(self.hide_regions)
 
     def ensure_decoded(self) -> np.ndarray | LazyStack:
         """Decode encapsulated video into RGB frames if needed."""

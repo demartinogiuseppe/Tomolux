@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QThread, Signal
-from PySide6.QtGui import QAction, QIcon, QImage, QKeySequence, QPainter, QPixmap, QTransform
+from PySide6.QtGui import QAction, QColor, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QGraphicsPixmapItem,
+    QGraphicsRectItem,
     QGraphicsScene,
     QGraphicsView,
     QGroupBox,
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressDialog,
     QPushButton,
@@ -38,6 +40,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QToolBar,
+    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -48,7 +51,7 @@ from .. import __version__
 from ..export import DEFAULT_FPS, export_series, plan_export
 from ..i18n import N_, tr
 from ..loader import load
-from ..masking import AVAILABLE, UNAVAILABLE, region_mask
+from ..masking import AVAILABLE, UNAVAILABLE, normalize_rect, visible
 from ..model import Series
 from ..reformat import available_planes, reformat
 from ..render import CT_PRESETS, render_frame, resolve_window, to_pil
@@ -173,6 +176,7 @@ class ImageView(QGraphicsView):
     frame_step = Signal(int)
     window_drag = Signal(float, float)  # dx, dy in screen pixels
     hover = Signal(int, int)  # pixel row, col (or -1)
+    rect_drawn = Signal(int, int, int, int)  # x0, y0, x1, y1 in image pixels (mask tool)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -188,6 +192,34 @@ class ImageView(QGraphicsView):
         self._wl_origin: QPointF | None = None
         self._auto_fit = True
         self._aspect = 1.0
+        self._mask_mode = False
+        self._mask_start: QPointF | None = None
+        self._rubber: QGraphicsRectItem | None = None
+        self._outlines: list[QGraphicsRectItem] = []
+
+    # ---------------------------------------------------------------- mask tool
+
+    def set_mask_mode(self, on: bool) -> None:
+        """Left drag draws a rectangle (emitted as rect_drawn) instead of panning."""
+        self._mask_mode = on
+        self.setDragMode(QGraphicsView.DragMode.NoDrag if on else QGraphicsView.DragMode.ScrollHandDrag)
+        self.viewport().setCursor(Qt.CursorShape.CrossCursor if on else Qt.CursorShape.OpenHandCursor)
+
+    def _image_point(self, pos) -> QPointF:
+        return self.item.mapFromScene(self.mapToScene(pos.toPoint()))
+
+    def set_outlines(self, rects: list[tuple[int, int, int, int]]) -> None:
+        """Show manual mask rectangles as dashed outlines over the image."""
+        for item in self._outlines:
+            self.scene().removeItem(item)
+        self._outlines = []
+        pen = QPen(QColor(255, 196, 0))
+        pen.setStyle(Qt.PenStyle.DashLine)
+        pen.setCosmetic(True)
+        for x0, y0, x1, y1 in rects:
+            item = QGraphicsRectItem(x0, y0, x1 - x0 + 1, y1 - y0 + 1, self.item)
+            item.setPen(pen)
+            self._outlines.append(item)
 
     def set_image(self, img: QImage, aspect: float) -> None:
         first = self.item.pixmap().isNull()
@@ -225,11 +257,21 @@ class ImageView(QGraphicsView):
         if event.button() == Qt.MouseButton.RightButton:
             self._wl_origin = event.position()
             return
+        if self._mask_mode and event.button() == Qt.MouseButton.LeftButton and not self.item.pixmap().isNull():
+            self._mask_start = self._image_point(event.position())
+            pen = QPen(QColor(255, 64, 64))
+            pen.setCosmetic(True)
+            self._rubber = QGraphicsRectItem(QRectF(self._mask_start, self._mask_start), self.item)
+            self._rubber.setPen(pen)
+            return
         if event.button() == Qt.MouseButton.LeftButton:
             self._auto_fit = False
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
+        if self._mask_start is not None and self._rubber is not None:
+            self._rubber.setRect(QRectF(self._mask_start, self._image_point(event.position())).normalized())
+            return
         if self._wl_origin is not None:
             d = event.position() - self._wl_origin
             self._wl_origin = event.position()
@@ -245,6 +287,20 @@ class ImageView(QGraphicsView):
     def mouseReleaseEvent(self, event) -> None:  # noqa: N802
         if event.button() == Qt.MouseButton.RightButton:
             self._wl_origin = None
+            return
+        if self._mask_start is not None and event.button() == Qt.MouseButton.LeftButton:
+            end = self._image_point(event.position())
+            start, self._mask_start = self._mask_start, None
+            if self._rubber is not None:
+                self.scene().removeItem(self._rubber)
+                self._rubber = None
+            pm = self.item.pixmap()
+            x0, x1 = sorted((int(start.x()), int(end.x())))
+            y0, y1 = sorted((int(start.y()), int(end.y())))
+            x0, y0 = max(0, x0), max(0, y0)
+            x1, y1 = min(pm.width() - 1, x1), min(pm.height() - 1, y1)
+            if x1 > x0 and y1 > y0:  # ignore clicks without a drag
+                self.rect_drawn.emit(x0, y0, x1, y1)
             return
         super().mouseReleaseEvent(event)
 
@@ -396,6 +452,7 @@ class MainWindow(QMainWindow):
         self.view.frame_step.connect(lambda d: self.transport.step(d) if self.current else None)
         self.view.window_drag.connect(self._on_window_drag)
         self.view.hover.connect(self._on_hover)
+        self.view.rect_drawn.connect(self.add_mask)
 
         # bottom: transport controls (slider, play/pause/stop/reverse, step, loop, speed)
         self.transport = TransportBar()
@@ -444,6 +501,24 @@ class MainWindow(QMainWindow):
         self.snap_act = act(tr("Save frame"), QStyle.StandardPixmap.SP_FileIcon, self.save_frame, "Ctrl+S")
         tb.addSeparator()
         act(tr("Fit"), QStyle.StandardPixmap.SP_TitleBarMaxButton, self.view.fit, "F")
+        tb.addSeparator()
+        # manual masks: draw rectangles over burned-in text
+        self.mask_act = QAction(st.standardIcon(QStyle.StandardPixmap.SP_DialogNoButton), tr("Mask area"), self)
+        self.mask_act.setCheckable(True)
+        self.mask_act.setShortcut(QKeySequence("M"))
+        self.mask_act.setToolTip(tr("Drag a rectangle over text to hide it in the viewer and in exports (M)"))
+        self.mask_act.toggled.connect(self.view.set_mask_mode)
+        tb.addAction(self.mask_act)
+        menu = QMenu(self)
+        self.undo_mask_act = menu.addAction(tr("Undo last mask"), self.undo_mask)
+        self.undo_mask_act.setShortcut(QKeySequence.StandardKey.Undo)
+        self.addAction(self.undo_mask_act)
+        menu.addAction(tr("Clear masks of this series"), self.clear_masks)
+        menu.addAction(tr("Apply these masks to all series of the same size"), self.copy_masks_to_same_size)
+        button = tb.widgetForAction(self.mask_act)
+        if isinstance(button, QToolButton):
+            button.setMenu(menu)
+            button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         tb.addSeparator()
         self.settings_act = act(
             tr("Settings"), QStyle.StandardPixmap.SP_FileDialogDetailedView, self.open_settings, "Ctrl+,"
@@ -547,6 +622,7 @@ class MainWindow(QMainWindow):
             self.width_spin,
             self.invert_cb,
             self.export_act,
+            self.mask_act,
             self.snap_act,
         ):
             wdg.setEnabled(on)
@@ -812,7 +888,8 @@ class MainWindow(QMainWindow):
             return
         pix = render_frame(s, st.frame, st.window, st.invert, mask=self.hide_text)
         self.view.set_image(to_qimage(pix), s.pixel_aspect)
-        key = (st.window, st.invert, self.hide_text)
+        self.view.set_outlines(s.hide_regions if st.plane == "acquired" else [])
+        key = (st.window, st.invert, self.hide_text, tuple(s.hide_regions))
         if key != getattr(self, "_preview_key", None):
             self._preview_key = key
             self.transport.invalidate_previews()
@@ -847,13 +924,15 @@ class MainWindow(QMainWindow):
         if s.mask_status == AVAILABLE:
             state = tr("hidden") if self.hide_text else tr("shown (can be hidden)")
             rows.append((tr("Burned-in text"), state))
-        elif s.mask_status == UNAVAILABLE:
+        elif s.mask_status == UNAVAILABLE and not s.hide_regions:
             rows.append(
                 (
                     tr("Burned-in text"),
                     tr("possible, cannot be hidden automatically: {reason}", reason=tr(s.mask_reason)),
                 )
             )
+        if s.hide_regions:
+            rows.append((tr("Manual masks"), str(len(s.hide_regions))))
         skip = {"plane_axes", "rows", "columns", "frames", "study"}
         rows += [
             (tr(k.replace("_", " ").capitalize()), v)
@@ -909,7 +988,7 @@ class MainWindow(QMainWindow):
         if s is None or s.frames is None or r < 0:
             self.value_label.clear()
             return
-        if self.hide_text and s.keep_regions and not region_mask(s.shape, s.keep_regions)[r, c]:
+        if self.hide_text and s.can_mask and not visible(s.shape, s.keep_regions, s.hide_regions)[r, c]:
             self.value_label.setText(f"x {c}  y {r}  ·  " + tr("hidden area"))
             return
         v = s.frames[self.state.frame][r, c]
@@ -919,6 +998,54 @@ class MainWindow(QMainWindow):
             unit = " HU" if s.modality == "CT" else ""
             text = tr("value {v}", v=f"{float(v):g}{unit}")
         self.value_label.setText(f"x {c}  y {r}  ·  {text}")
+
+    # ----------------------------------------------------------------- manual masks
+
+    def _mask_target(self) -> Series | None:
+        """Masks belong to the series in its acquired plane (pixel coordinates of the files)."""
+        if self.current_idx < 0 or not self.series:
+            return None
+        if self.state.plane != "acquired":
+            _message(self, QMessageBox.Icon.Information, tr("Masks can only be drawn in the acquired plane."))
+            return None
+        return self.series[self.current_idx]
+
+    def add_mask(self, x0: int, y0: int, x1: int, y1: int) -> None:
+        s = self._mask_target()
+        if s is None:
+            return
+        s.hide_regions.append(normalize_rect((x0, y0, x1, y1), s.shape))
+        self._masks_changed(s)
+
+    def undo_mask(self) -> None:
+        s = self._mask_target()
+        if s is not None and s.hide_regions:
+            s.hide_regions.pop()
+            self._masks_changed(s)
+
+    def clear_masks(self) -> None:
+        s = self._mask_target()
+        if s is not None and s.hide_regions:
+            s.hide_regions.clear()
+            self._masks_changed(s)
+
+    def copy_masks_to_same_size(self) -> None:
+        s = self._mask_target()
+        if s is None:
+            return
+        n = 0
+        for other in self.series:
+            if other is not s and other.shape == s.shape:
+                other.hide_regions = list(s.hide_regions)
+                n += 1
+        self._masks_changed(s)
+        self.statusBar().showMessage(tr("Masks copied to {n} other series", n=n), 6000)
+
+    def _masks_changed(self, s: Series) -> None:
+        self._fill_info(s)
+        self.render()
+        self.transport.invalidate_previews()
+        self._populate_thumbnails()
 
     # ----------------------------------------------------------------- export
 

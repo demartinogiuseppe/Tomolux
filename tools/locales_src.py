@@ -708,6 +708,57 @@ T: dict[str, tuple[str, str, str, str]] = {
         "auch den Desktop-Player testen",
         "probar también el reproductor de escritorio",
     ),
+    # ------------------------------------------------------------------ manual masks
+    "Mask area": ("Maschera area", "Masquer une zone", "Bereich maskieren", "Enmascarar área"),
+    "Drag a rectangle over text to hide it in the viewer and in exports (M)": (
+        "Trascina un rettangolo sul testo per nasconderlo nel visualizzatore e negli export (M)",
+        "Tracez un rectangle sur le texte pour le masquer à l'écran et dans les exportations (M)",
+        "Rechteck über Text ziehen, um ihn im Betrachter und in Exporten auszublenden (M)",
+        "Arrastre un rectángulo sobre el texto para ocultarlo en el visor y en las exportaciones (M)",
+    ),
+    "Undo last mask": (
+        "Annulla l'ultima maschera",
+        "Annuler le dernier masque",
+        "Letzte Maske rückgängig",
+        "Deshacer la última máscara",
+    ),
+    "Clear masks of this series": (
+        "Cancella le maschere di questa serie",
+        "Effacer les masques de cette série",
+        "Masken dieser Serie löschen",
+        "Borrar las máscaras de esta serie",
+    ),
+    "Apply these masks to all series of the same size": (
+        "Applica queste maschere a tutte le serie della stessa dimensione",
+        "Appliquer ces masques à toutes les séries de même taille",
+        "Diese Masken auf alle Serien gleicher Größe anwenden",
+        "Aplicar estas máscaras a todas las series del mismo tamaño",
+    ),
+    "Masks can only be drawn in the acquired plane.": (
+        "Le maschere si possono disegnare solo nel piano acquisito.",
+        "Les masques ne peuvent être tracés que dans le plan acquis.",
+        "Masken können nur in der aufgenommenen Ebene gezeichnet werden.",
+        "Las máscaras solo se pueden dibujar en el plano adquirido.",
+    ),
+    "Masks copied to {n} other series": (
+        "Maschere copiate in altre {n} serie",
+        "Masques copiés vers {n} autre(s) série(s)",
+        "Masken in {n} weitere Serie(n) kopiert",
+        "Máscaras copiadas a {n} serie(s) más",
+    ),
+    "Manual masks": ("Maschere manuali", "Masques manuels", "Manuelle Masken", "Máscaras manuales"),
+    "black out this rectangle (pixels, inclusive) in every image; repeatable": (
+        "oscura questo rettangolo (pixel, estremi inclusi) in ogni immagine; ripetibile",
+        "masquer ce rectangle (pixels, bornes incluses) dans chaque image ; répétable",
+        "dieses Rechteck (Pixel, inklusive) in jedem Bild schwärzen; wiederholbar",
+        "ocultar este rectángulo (píxeles, inclusive) en cada imagen; repetible",
+    ),
+    "warning: {label}: mask {rect} is outside the image": (
+        "avviso: {label}: la maschera {rect} è fuori dall'immagine",
+        "avertissement : {label} : le masque {rect} est hors de l'image",
+        "Warnung: {label}: Maske {rect} liegt außerhalb des Bildes",
+        "aviso: {label}: la máscara {rect} está fuera de la imagen",
+    ),
     # ------------------------------------------------------------------ export messages
     "{label}: colour/video data is 8-bit; exported at depth 8": (
         "{label}: i dati a colori/video sono a 8 bit; esportati a profondità 8",

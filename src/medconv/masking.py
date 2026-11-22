@@ -69,3 +69,63 @@ def apply_mask(
     else:
         out[~keep] = fill
     return out
+
+
+def parse_rect(text: str) -> Region:
+    """'x0,y0,x1,y1' (inclusive pixel coordinates) -> Region; raises ValueError."""
+    parts = [p.strip() for p in str(text).replace(";", ",").split(",")]
+    if len(parts) != 4:
+        raise ValueError(f"expected x0,y0,x1,y1, got {text!r}")
+    x0, y0, x1, y1 = (int(float(p)) for p in parts)
+    return normalize_rect((x0, y0, x1, y1))
+
+
+def normalize_rect(rect: Region, shape: tuple[int, int] | None = None) -> Region:
+    """Order the corners and, with ``shape`` (rows, cols), clip to the image."""
+    x0, y0, x1, y1 = rect
+    x0, x1 = sorted((int(x0), int(x1)))
+    y0, y1 = sorted((int(y0), int(y1)))
+    if min(x0, y0) < 0 and shape is None:
+        raise ValueError("rectangle coordinates must not be negative")
+    if shape is not None:
+        rows, cols = shape
+        x0, x1 = max(0, x0), min(cols - 1, x1)
+        y0, y1 = max(0, y0), min(rows - 1, y1)
+        if x0 > x1 or y0 > y1:
+            raise ValueError("rectangle lies outside the image")
+    return (x0, y0, x1, y1)
+
+
+def apply_hide(pixels: np.ndarray, rects: list[Region], fill: float | int = 0, multiframe: bool = False) -> np.ndarray:
+    """Copy with everything *inside* ``rects`` set to ``fill`` (manual masks)."""
+    out = pixels.copy()
+    for x0, y0, x1, y1 in rects:
+        if multiframe:
+            out[:, y0 : y1 + 1, x0 : x1 + 1] = fill
+        else:
+            out[y0 : y1 + 1, x0 : x1 + 1] = fill
+    return out
+
+
+def mask_pixels(
+    pixels: np.ndarray,
+    keep: list[Region] | None,
+    hide: list[Region] | None,
+    fill: float | int = 0,
+    multiframe: bool = False,
+) -> np.ndarray:
+    """Automatic masking (outside ``keep``) followed by manual masking (inside ``hide``)."""
+    out = pixels
+    if keep:
+        out = apply_mask(out, keep, fill, multiframe)
+    if hide:
+        out = apply_hide(out, hide, fill, multiframe)
+    return out
+
+
+def visible(shape: tuple[int, int], keep: list[Region] | None, hide: list[Region] | None) -> np.ndarray:
+    """Boolean (H, W): pixels that remain visible after masking."""
+    vis = region_mask(shape, keep) if keep else np.ones(shape, dtype=bool)
+    for x0, y0, x1, y1 in hide or []:
+        vis[y0 : y1 + 1, x0 : x1 + 1] = False
+    return vis

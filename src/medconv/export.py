@@ -12,7 +12,7 @@ from PIL import Image
 from . import __version__
 from .i18n import tr
 from .lazy import frame_min_max
-from .masking import UNAVAILABLE, apply_mask
+from .masking import UNAVAILABLE, mask_pixels
 from .model import Series
 from .render import encode_full_range, full_range_encoding, render_frame, resolve_window, to_pil
 from .security import output_path, safe_name
@@ -117,7 +117,7 @@ def export_series(
     plan = plan_export(series, formats, depth, video_codec)
     if notes is not None:
         notes.extend(plan.notes)
-        if anonymize and series.mask_status == UNAVAILABLE:
+        if anonymize and series.mask_status == UNAVAILABLE and not series.hide_regions:
             notes.append(
                 tr(
                     "{label}: burned-in text could not be removed automatically ({reason}); "
@@ -182,10 +182,9 @@ def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool,
 
     Masking happens before any resampling, on the original pixel grid of the regions.
     """
-    regions = series.keep_regions if mask else None
 
     def masked(arr, fill=0):
-        return apply_mask(arr, regions, fill) if regions else arr
+        return mask_pixels(arr, series.keep_regions, series.hide_regions, fill) if mask else arr
 
     if series.frames is None and series.video_file is not None:
         gen = (to_pil(masked(f), series.pixel_aspect, scale, fix_aspect) for f in iter_video_frames(series.video_file))
@@ -203,8 +202,8 @@ def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool,
             to_pil(masked(encode_full_range(frames[i], slope, intercept)), series.pixel_aspect, scale, fix_aspect)
             for i in range(series.num_frames)
         )
-        if regions:
-            mapping["masked_outside_ultrasound_regions"] = True
+        if mask:
+            mapping["burned_in_text_masked"] = True
         return gen, mapping
     if depth == "float":
         low = frame_min_max(series.frames)[0]

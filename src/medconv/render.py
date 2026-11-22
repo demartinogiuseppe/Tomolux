@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 
 from .lazy import frame_min_max, sample_frames
-from .masking import apply_mask
+from .masking import mask_pixels
 from .model import Series
 
 # (center, width) in Hounsfield units; meaningful for CT only.
@@ -94,8 +94,8 @@ def render_frame(
         img = apply_window(frame, center, width, depth=depth)
         if series.invert if invert is None else invert:
             img = np.iinfo(img.dtype).max - img
-    if mask and series.keep_regions:
-        img = apply_mask(img, series.keep_regions, 0)
+    if mask and series.can_mask:
+        img = mask_pixels(img, series.keep_regions, series.hide_regions, 0)
     return img
 
 
