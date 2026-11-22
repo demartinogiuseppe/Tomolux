@@ -48,6 +48,9 @@ def pixel_array(ds: Dataset) -> np.ndarray:
     except NotImplementedError:
         decoder = None
     if decoder is None or decoder.is_native:
+        photometric = str(ds.get("PhotometricInterpretation", ""))
+        if decoder is not None and photometric.startswith("YBR") and int(ds.get("NumberOfFrames", 1) or 1) > 1:
+            return _native_ybr_to_rgb(ds, decoder)
         return ds.pixel_array  # uncompressed (or unsupported: pydicom raises the error)
 
     available = decoder.available_plugins
@@ -70,6 +73,22 @@ def pixel_array(ds: Dataset) -> np.ndarray:
     if not errors:
         raise RuntimeError(f"no decoder available for {getattr(ts, 'name', ts)}")
     raise RuntimeError("Unable to decode the pixel data: " + "; ".join(errors))
+
+
+def _native_ybr_to_rgb(ds: Dataset, decoder) -> np.ndarray:
+    """Uncompressed YBR cine to RGB one frame at a time.
+
+    ``ds.pixel_array`` converts all frames at once through float intermediates: about
+    8 bytes per sample, so a 250 MB contrast-ultrasound clip needed over 1 GB.
+    """
+    from pydicom.pixels import convert_color_space
+
+    arr, meta = decoder.as_array(ds, as_rgb=False)
+    photometric = str(meta.get("photometric_interpretation", ds.PhotometricInterpretation))
+    if photometric.startswith("YBR") and arr.ndim == 4:
+        for i in range(arr.shape[0]):
+            arr[i] = convert_color_space(arr[i], photometric, "RGB")
+    return arr
 
 
 # --------------------------------------------------------------------------- worker process

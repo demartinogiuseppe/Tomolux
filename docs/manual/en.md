@@ -62,6 +62,8 @@ Big series (more than 256 MB) open immediately and decode slices only when neede
 
 ## 3. Looking at images
 
+![The player with a CT series](img/player.png)
+
 | Action | Mouse / key |
 |---|---|
 | Next / previous frame | wheel, ← → |
@@ -80,6 +82,8 @@ scrub slider: hover over it to preview a frame.
 - *single*;
 - *compare*: put a prior exam next to the current one; scrolling is synchronised;
 - *MPR*: three planes with a linked crosshair; click any view to move the others.
+
+![Three-plane view](img/mpr.png)
 
 **Display options** in the side panel: colour map (PET and nuclear medicine open in *hot iron*), thick-slab projection
 (MIP for vessels, MinIP for airways, average), and DICOM overlays (off by default because
@@ -102,6 +106,8 @@ What medconv does by default:
 - **Ultrasound**: when the file records its image regions (most modern scanners), the text
   outside the image is blacked out, on screen and in every export.
 
+![Ultrasound with the burned-in header hidden](img/ultrasound_masked.png)
+
 What you must check:
 1. After opening, the status bar says how many series may contain burned-in text that
    cannot be hidden automatically (no regions, screenshots, plain videos); for the current
@@ -122,6 +128,8 @@ personal data unless you are sure nobody can identify the patient. See
 
 **Player**: *Export…* exports the current series as you see it (window, plane,
 projection, colour map, masks) or all series. **Save frame** saves just the visible image.
+
+![The export dialog](img/export_dialog.png)
 
 Good choices:
 

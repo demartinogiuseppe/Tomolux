@@ -102,10 +102,13 @@ def test_anonymize_masks_pixel_data(us_with_text, tmp_path):
     assert arr[:, 0:8].max() == 0 and arr[:, 55:60, 0:20].max() == 0
     assert (arr[:, 12:52, 10:70] == 100).all()
     assert "burned-in text blacked out" in ds.DeidentificationMethod
+    assert "dates remove" in ds.DeidentificationMethod  # the options are kept too
+    assert ds.BurnedInAnnotation == "NO"
     assert str(ds.PatientName).startswith("ANON-")  # per-patient pseudonym by default
-    # --keep-pixels leaves the image alone and reports it
+    # --keep-pixels leaves the image alone and reports it, in the log and in the file
     assert anonymize_file(us_with_text, tmp_path / "b.dcm", mask_pixels=False) == UNMASKED
-    assert pydicom.dcmread(tmp_path / "b.dcm").pixel_array[:, 0:8].max() == 250
+    b = pydicom.dcmread(tmp_path / "b.dcm")
+    assert b.pixel_array[:, 0:8].max() == 250 and b.BurnedInAnnotation == "YES"
 
 
 def test_anonymize_masks_compressed_ultrasound(tmp_path):

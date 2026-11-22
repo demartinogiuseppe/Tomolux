@@ -160,3 +160,22 @@ def test_stack_window_is_the_most_common_one(tmp_path):
         ds.save_as(tmp_path / f"{k}.dcm", enforce_file_format=True)
     series, _ = load([tmp_path])
     assert series[0].default_window == (600.0, 1273.0)
+
+
+def test_native_ybr_cine_is_converted_like_pydicom(tmp_path):
+    """Uncompressed YBR_FULL cines are converted frame by frame, with pydicom's result."""
+    import pydicom
+    from pydicom.pixels import convert_color_space
+    from pydicom.uid import UltrasoundMultiFrameImageStorage
+
+    from medconv.decoders import pixel_array
+
+    from .conftest import base_dataset
+
+    rng = np.random.default_rng(1)
+    rgb = rng.integers(0, 256, (5, 24, 32, 3), dtype=np.uint8)
+    ds = base_dataset(UltrasoundMultiFrameImageStorage, "US")
+    ds.set_pixel_data(convert_color_space(rgb, "RGB", "YBR_FULL"), "YBR_FULL", 8)
+    ds.save_as(tmp_path / "ybr.dcm", enforce_file_format=True)
+    ds = pydicom.dcmread(tmp_path / "ybr.dcm")
+    assert np.array_equal(pixel_array(ds), ds.pixel_array)

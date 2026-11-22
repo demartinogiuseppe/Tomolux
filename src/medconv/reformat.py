@@ -60,7 +60,7 @@ def reformat(series: Series, plane: str) -> Series:
     return replace(
         series,
         label=f"{series.label}_{plane[:3]}",
-        frames=np.ascontiguousarray(out),
+        frames=out,  # a view: a copy would double the memory of big volumes (1 GB for 1000 CT slices)
         spacing=spacing,
         pixel_aspect=r / c if r > 0 and c > 0 else 1.0,
         plane=plane,

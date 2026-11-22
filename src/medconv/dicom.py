@@ -253,8 +253,21 @@ def _burned_in_risk(ds: Dataset) -> bool:
 
 def _rescale_frames(arr: np.ndarray, ds: Dataset) -> np.ndarray:
     """Apply the modality LUT / rescale, including enhanced multi-frame per-frame values."""
-    if "RescaleSlope" in ds or "RescaleIntercept" in ds or "ModalityLUTSequence" in ds:
+    if "ModalityLUTSequence" in ds:
         return np.asarray(apply_modality_lut(arr, ds), dtype=np.float32)
+    if "RescaleSlope" in ds or "RescaleIntercept" in ds:
+        # frame by frame: apply_modality_lut would build a float64 copy of the whole stack
+        # (twice the final size); the per-frame float64 result is identical
+        try:
+            slope = float(ds.get("RescaleSlope", 1) or 1)
+            intercept = float(ds.get("RescaleIntercept", 0) or 0)
+        except (TypeError, ValueError):
+            return np.asarray(apply_modality_lut(arr, ds), dtype=np.float32)
+        frames = arr if arr.ndim == 3 else arr[np.newaxis]
+        out = np.empty(frames.shape, np.float32)
+        for i in range(frames.shape[0]):
+            out[i] = frames[i] * slope + intercept
+        return out if arr.ndim == 3 else out[0]
     out = arr.astype(np.float32)
     if "SharedFunctionalGroupsSequence" in ds or "PerFrameFunctionalGroupsSequence" in ds:
         for i in range(out.shape[0]):

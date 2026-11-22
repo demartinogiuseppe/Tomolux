@@ -40,8 +40,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
   depth 8 next to the other formats, instead of stopping the whole export.
 - The **teaching** profile makes videos only of clips and volumes (PNG only for single
   images and stills).
+- User manual and README illustrated with screenshots generated from synthetic data
+  (`tools/manual_screenshots.py`).
 
 ### Fixed
+- Memory: uncompressed YBR colour cines are converted to RGB one frame at a time (a real
+  contrast-ultrasound clip: 1.6 GB -> 250 MB), rescaled stacks no longer go through a
+  float64 copy, and coronal/sagittal reformats are views of the volume instead of copies
+  (a 1004-slice CT reformat: 2.2 GB -> 1.2 GB). Values are unchanged.
+- Anonymized files state the burned-in text status in *Burned In Annotation* (NO after
+  masking, YES when text may remain) and keep the anonymization options in
+  *De-identification Method* next to the pixel operations.
 - Stacks used the display window of their first slice, which can be an outlier (a real MR
   had C185/W440 on the first slice and C600/W1273 on 131 of 192): the most common window
   of the stack is used now.

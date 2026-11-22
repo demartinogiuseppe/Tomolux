@@ -7,6 +7,8 @@ Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP
 > **Not a medical device — not for diagnostic use.** Output is for viewing, teaching and
 > sharing. Always keep the original files. See [docs/LEGAL.md](docs/LEGAL.md).
 
+![The medconv player (synthetic CT phantom)](docs/manual/img/player.png)
+
 ## Status
 
 | Stage | Content | State |

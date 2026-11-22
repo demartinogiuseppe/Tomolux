@@ -63,6 +63,8 @@ Le serie grandi (oltre 256 MB) si aprono subito e le slice vengono decodificate 
 
 ## 3. Guardare le immagini
 
+![Il player con una serie TC](img/player.png)
+
 | Azione | Mouse / tasto |
 |---|---|
 | Frame successivo / precedente | rotellina, ← → |
@@ -82,6 +84,8 @@ l'anteprima del frame.
 - *singolo*;
 - *confronto*: affianca un esame precedente a quello attuale; lo scorrimento è sincronizzato;
 - *MPR*: tre piani con mirino collegato; un clic in una vista sposta le altre.
+
+![Vista a tre piani](img/mpr.png)
 
 **Opzioni di visualizzazione** nel pannello laterale: mappa colore (PET e medicina nucleare si aprono in *hot iron*), proiezione
 a spessore (MIP per i vasi, MinIP per le vie aeree, media) e overlay DICOM (spenti di
@@ -104,6 +108,8 @@ Cosa fa medconv di default:
 - **ecografia**: se il file registra le regioni dell'immagine (la maggior parte degli
   ecografi moderni), il testo fuori dall'immagine viene oscurato, a schermo e in ogni esportazione.
 
+![Ecografia con l'intestazione impressa nascosta](img/ultrasound_masked.png)
+
 Cosa devi controllare:
 1. Dopo l'apertura, la barra di stato indica quante serie potrebbero contenere testo
    impresso che non si può nascondere automaticamente (senza regioni, screenshot, video
@@ -124,6 +130,8 @@ possa risalire al paziente. Vedi [LEGAL.md](../LEGAL.md).
 **Player**: *Esporta…* esporta la serie corrente così come la vedi (finestra, piano,
 proiezione, mappa colori, maschere) oppure tutte le serie. **Salva fotogramma** salva solo
 l'immagine visibile.
+
+![La finestra di esportazione](img/export_dialog.png)
 
 Scelte consigliate:
 

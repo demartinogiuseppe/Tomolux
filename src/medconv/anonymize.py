@@ -312,10 +312,15 @@ def anonymize_file(
     notes = []
     if status == MASKED:
         notes.append("burned-in text blacked out")
+        ds.BurnedInAnnotation = "NO"  # text outside the image areas is gone from the pixels
+    elif status == UNMASKED:
+        ds.BurnedInAnnotation = "YES"  # say so explicitly: whoever receives the file must check it
     if pixel_mask is not None:
         notes.append("defaced")
     if notes:
-        ds.DeidentificationMethod = ("medconv: " + "; ".join(notes))[:64]  # LO: max 64
+        opts = options or AnonymizeOptions()
+        # LO is limited to 64 characters: the pixel operations first, then the options
+        ds.DeidentificationMethod = ("medconv: " + "; ".join([*notes, opts.describe()]))[:64]
     dst.parent.mkdir(parents=True, exist_ok=True)
     ds.save_as(dst, enforce_file_format=True)
     return status
