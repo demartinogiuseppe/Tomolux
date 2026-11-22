@@ -5,6 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-11-22
+
+### Added
+- **Terms of use** (`DISCLAIMER.md`, Italian `docs/DISCLAIMER.it.md`): not a medical device
+  and not for diagnostic or clinical use; provided "as is" without warranty; no liability,
+  to the extent permitted by law, for use, improper use, bugs or incomplete anonymization;
+  the user's responsibilities. The player asks to accept them at first start (it quits
+  otherwise) and repeats them in About; the command line states them in `--help`,
+  `--version` and the new `medconv terms`. Translated into the five languages.
+- **End-to-end test of every built app** in CI (`tools/e2e_app.py`): conversions with the
+  shipped executable, videos decoded with the bundled ffmpeg, lossless round trip, removal
+  of burned-in ultrasound text, clean anonymized DICOM.
+
+### Security
+- 12-bit and lossless JPEG: the frame header must match the image size before decoding,
+  so a file promising a huge image is rejected before memory is allocated.
+- Licence tooling never writes archive members outside its folder.
+- Re-checked: 76 conversions of 18 real exams (9,446 output files verified), a 6-minute
+  fuzzing run (22,640 corrupted files, no finding), pip-audit clean.
+
 ## [0.2.1] - 2026-11-22
 
 Licence review of the standalone apps before making the project public. Releases
@@ -121,7 +141,8 @@ First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and
   ffmpeg input whitelists, memory caps, terminal escapes).
 - `medconv selftest` / `medconv-view --self-test`.
 
-[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/demartinogiuseppe/MedConv/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/demartinogiuseppe/MedConv/releases/tag/v0.1.0
