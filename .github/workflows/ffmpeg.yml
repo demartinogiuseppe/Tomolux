@@ -1,0 +1,82 @@
+name: ffmpeg
+
+# Builds the ffmpeg program bundled in the apps from source (packaging/ffmpeg), for each
+# system, together with its complete corresponding source. Called by "build apps";
+# can also be run by hand. Results are cached until packaging/ffmpeg changes.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ffmpeg:
+    name: ffmpeg ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+          - name: macos-arm64
+            os: macos-latest
+          - name: linux-x64
+            os: ubuntu-22.04  # same glibc as the app build
+    steps:
+      - uses: actions/checkout@v7
+      - name: Cached build
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ffbuild
+          key: ffmpeg-${{ matrix.name }}-${{ hashFiles('packaging/ffmpeg/**') }}
+      - name: Tools (Linux)
+        if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm cmake pkg-config
+      - name: Tools (macOS)
+        if: runner.os == 'macOS' && steps.cache.outputs.cache-hit != 'true'
+        run: brew install nasm pkg-config || true
+      - name: Build (Linux, macOS)
+        if: runner.os != 'Windows' && steps.cache.outputs.cache-hit != 'true'
+        run: bash packaging/ffmpeg/build.sh ffbuild
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            git make diffutils
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build (Windows)
+        if: runner.os == 'Windows' && steps.cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash packaging/ffmpeg/build.sh ffbuild
+      - name: Check the program
+        shell: bash
+        run: |
+          BIN=ffbuild/ffmpeg; [ "$RUNNER_OS" = Windows ] && BIN=ffbuild/ffmpeg.exe
+          "$BIN" -hide_banner -version | head -3
+          "$BIN" -hide_banner -encoders | grep -E "libx264|libx265|ffv1"
+          "$BIN" -hide_banner -f lavfi -i testsrc=size=64x48:rate=5 -frames:v 5 -c:v libx264 -pix_fmt yuv420p -y t1.mp4
+          "$BIN" -hide_banner -f lavfi -i testsrc=size=64x48:rate=5 -frames:v 5 -c:v libx265 -pix_fmt yuv420p10le -y t2.mp4
+          "$BIN" -hide_banner -i t2.mp4 -f null -
+          ls -la ffbuild
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ffmpeg-${{ matrix.name }}
+          path: |
+            ffbuild/ffmpeg
+            ffbuild/ffmpeg.exe
+            ffbuild/build-info.txt
+            ffbuild/licenses
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: matrix.name == 'linux-x64'
+        with:
+          name: ffmpeg-sources
+          path: ffbuild/ffmpeg-sources.tar.gz
+          retention-days: 30
