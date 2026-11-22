@@ -308,6 +308,7 @@
  "{label}: colour maps are only applied to 8-bit output": "{label}: los mapas de color solo se aplican a la salida de 8 bits",
  "{label}: colour/video data is 8-bit; exported at depth 8": "{label}: los datos de color/vídeo son de 8 bits; exportados con profundidad 8",
  "{label}: depth {depth} keeps original pixels (no resize); spacing is in the JSON sidecar": "{label}: la profundidad {depth} conserva los píxeles originales (sin redimensionar); el espaciado está en el archivo JSON",
+ "{label}: single image, video formats skipped": "{label}: imagen única, formatos de vídeo omitidos",
  "{n} file(s) could not be anonymized (see the log)": "{n} archivo(s) no se pudieron anonimizar (ver el registro)",
  "{n} file(s) defaced (experimental: check them visually)": "{n} archivo(s) sin cara (experimental: revíselos visualmente)",
  "{n} file(s) may still contain burned-in text; check them before sharing": "{n} archivo(s) pueden contener aún texto incrustado; revíselos antes de compartirlos",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from pathlib import Path
 
@@ -105,6 +105,14 @@ def _default_window(ds: Dataset) -> tuple[float, float] | None:
     except (TypeError, ValueError):
         return None
     return (center, width) if width > 0 else None
+
+
+def _stack_window(headers: list[Dataset]) -> tuple[float, float] | None:
+    """Window of a stack: the one most slices carry (the first slice may be an outlier)."""
+    windows = [w for w in (_default_window(h) for h in headers) if w is not None]
+    if not windows:
+        return None
+    return Counter(windows).most_common(1)[0][0]
 
 
 def _fps(ds: Dataset) -> float | None:
@@ -615,7 +623,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
                 frames=frames,
                 is_color=color,
                 fps=fps,
-                default_window=None if color else _default_window(first),
+                default_window=None if color else _stack_window([h for _, h in used]),
                 invert=not color and str(first.get("PhotometricInterpretation", "")) == "MONOCHROME1",
                 pixel_aspect=_pixel_aspect(first),
                 spacing=_spacing(first, gap),

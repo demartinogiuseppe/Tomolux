@@ -35,6 +35,11 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - PET and nuclear medicine series open in the *hot iron* colour map (can be changed per series).
 
 ### Fixed
+- Stacks used the display window of their first slice, which can be an outlier (a real MR
+  had C185/W440 on the first slice and C600/W1273 on 131 of 192): the most common window
+  of the stack is used now.
+- Video formats are skipped for single images (a one-frame MP4 of a radiograph was useless
+  and up to 28 Mbit/s); `--profile teaching` on X-rays now gives PNG only.
 - Single-frame images of one series were stacked by size alone, and the stack used the
   ultrasound regions of its first image: stills with a different screen layout could keep
   burned-in text visible. Images are now stacked only when their regions and burned-in

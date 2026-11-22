@@ -1223,6 +1223,12 @@ T: dict[str, tuple[str, str, str, str]] = {
         "{n} archivo(s) nuevo(s): convirtiendo {m} serie(s)",
     ),
     # ------------------------------------------------------------------ export messages
+    "{label}: single image, video formats skipped": (
+        "{label}: immagine singola, formati video saltati",
+        "{label} : image unique, formats vidéo ignorés",
+        "{label}: Einzelbild, Videoformate übersprungen",
+        "{label}: imagen única, formatos de vídeo omitidos",
+    ),
     "{label}: colour/video data is 8-bit; exported at depth 8": (
         "{label}: i dati a colori/video sono a 8 bit; esportati a profondità 8",
         "{label} : les données couleur/vidéo sont en 8 bits ; exportées en profondeur 8",

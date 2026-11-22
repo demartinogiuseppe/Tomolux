@@ -184,3 +184,15 @@ def test_cli_anonymize_random_salt_and_temp_cleanup(ct_series, h264_dicom, tmp_p
         assert (tmpdir.stat().st_mode & 0o077) == 0  # private to the user
     tempfiles.cleanup()
     assert not tmpdir.exists()
+
+
+def test_single_image_skips_video_formats(mono1, tmp_path):
+    """A one-frame video is useless: video formats are dropped for single images."""
+    from medconv.export import plan_export
+    from medconv.loader import load
+
+    series, _ = load([mono1])
+    plan = plan_export(series[0], ["png", "mp4", "gif"])
+    assert plan.formats == ["png"] and any("video formats skipped" in n for n in plan.notes)
+    assert plan_export(series[0], ["mp4"]).formats == ["png"]
+    assert plan_export(series[0], ["mkv"], depth="float").formats == ["tiff"]

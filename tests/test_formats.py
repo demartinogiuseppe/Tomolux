@@ -140,3 +140,23 @@ def test_cli_planes(ct_series, tmp_path):
     assert main(["convert", str(folder), "-o", str(out), "-f", "mp4", "-p", "acquired", "-p", "coronal"]) == 0
     names = sorted(p.stem for p in out.glob("*.mp4"))
     assert len(names) == 2 and names[1] == names[0] + "_cor"
+
+
+def test_stack_window_is_the_most_common_one(tmp_path):
+    """The first slice may carry an outlier window: the stack uses the one most slices have."""
+    from pydicom.uid import MRImageStorage, generate_uid
+
+    from medconv.loader import load
+
+    from .conftest import base_dataset
+
+    uid = generate_uid()
+    for k in range(5):
+        ds = base_dataset(MRImageStorage, "MR", uid)
+        ds.set_pixel_data(np.full((8, 8), 100 * k, np.uint16), "MONOCHROME2", 12)
+        ds.ImageOrientationPatient = [1, 0, 0, 0, 1, 0]
+        ds.ImagePositionPatient = [0, 0, float(k)]
+        ds.WindowCenter, ds.WindowWidth = (185, 440) if k == 0 else (600, 1273)
+        ds.save_as(tmp_path / f"{k}.dcm", enforce_file_format=True)
+    series, _ = load([tmp_path])
+    assert series[0].default_window == (600.0, 1273.0)

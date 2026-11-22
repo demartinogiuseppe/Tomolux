@@ -71,6 +71,10 @@ def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str
         for g in auto_formats(series, depth) if f == "auto" else [f]:
             if g not in fmts:
                 fmts.append(g)
+    if series.num_frames == 1 and any(f in VIDEO_FORMATS for f in fmts):
+        # a one-frame video is useless (and huge for radiographs): keep the image formats only
+        fmts = [f for f in fmts if f not in VIDEO_FORMATS] or ["tiff" if depth == "float" else "png"]
+        notes.append(tr("{label}: single image, video formats skipped", label=series.label))
     if depth != "8":
         bad = [f for f in fmts if f in EIGHT_BIT_ONLY]
         if bad:
