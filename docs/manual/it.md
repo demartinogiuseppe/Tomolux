@@ -222,7 +222,6 @@ in corso non viene mai elaborata a metà. I file già convertiti sono ricordati 
 
 | Problema | Soluzione |
 |---|---|
-| "12-bit JPEG Extended needs the optional GPL decoder" | installa dai sorgenti con `pip install 'medconv[jpeg12]'` (l'app autonoma lo include già) |
 | Un file viene saltato con "Unable to decode the pixel data" | l'immagine compressa è danneggiata; medconv la rifiuta senza chiudersi. Prova un'altra copia dell'esame |
 | "… above the … MB limit" | l'intestazione richiede un'immagine enorme. Se il file è autentico, aumenta `MEDCONV_MAX_MEMORY_MB` |
 | Una TC appare slavata | scegli una finestra TC (`-w soft`, `lung`, `bone`, …) oppure `-w auto` |

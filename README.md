@@ -48,7 +48,6 @@ GitHub Actions for **Windows (x64)**, **macOS (Apple Silicon)** and **Linux (x64
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[gui]"          # converter + desktop player
-pip install -e ".[gui,jpeg12]"   # + 12-bit JPEG Extended decoder (GPL-3.0, see notices)
 pip install -e ".[gui,dev]"      # + test tools
 ```
 

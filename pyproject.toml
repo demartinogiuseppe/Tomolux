@@ -16,6 +16,7 @@ dependencies = [
     "pylibjpeg-openjpeg>=2.3",
     "python-gdcm>=3.0",
     "pyjpegls>=1.2",
+    "imagecodecs>=2024.9.22",  # libjpeg-turbo: 12-bit and lossless JPEG (BSD)
     "numpy>=1.26",
     "pillow>=10",
     "imageio-ffmpeg>=0.5",
@@ -26,9 +27,6 @@ dependencies = [
 [project.optional-dependencies]
 # 6.12.0 over-releases Python objects on signal emission (crashes on Python < 3.12)
 gui = ["PySide6-Essentials>=6.6,!=6.12.0"]
-# GPL-3.0 decoder, only needed for 12-bit "JPEG Extended" DICOM (some older CT/NM).
-# Installing it makes any redistributed bundle subject to the GPL; fine for personal use.
-jpeg12 = ["pylibjpeg-libjpeg>=2.1"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pip-audit>=2.7", "pyyaml>=6"]
 
 [project.scripts]

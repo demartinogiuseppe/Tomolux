@@ -23,6 +23,12 @@ import numpy as np
 from pydicom.dataset import Dataset
 
 ISOLATED_PLUGINS = ("gdcm",)
+
+# Grayscale JPEG decoded with libjpeg-turbo (through imagecodecs, BSD licences): 12-bit
+# "JPEG Extended" and the lossless processes. pydicom's own plugins for these need the
+# GPL-3.0 libjpeg 9, which the standalone apps do not include.
+JPEG_EXTENDED = "1.2.840.10008.1.2.4.51"
+JPEG_LOSSLESS = ("1.2.840.10008.1.2.4.57", "1.2.840.10008.1.2.4.70")
 ISOLATED_TIMEOUT = 120.0  # seconds
 
 _lock = threading.Lock()
@@ -53,8 +59,13 @@ def pixel_array(ds: Dataset) -> np.ndarray:
             return _native_ybr_to_rgb(ds, decoder)
         return ds.pixel_array  # uncompressed (or unsupported: pydicom raises the error)
 
-    available = decoder.available_plugins
     errors: list[str] = []
+    if _libjpeg_turbo_applies(ds, ts):
+        try:
+            return _libjpeg_turbo(ds)
+        except Exception as exc:  # noqa: BLE001 - fall back to pydicom's plugins
+            errors.append(f"libjpeg-turbo: {exc}")
+    available = decoder.available_plugins
     for plugin in available:
         if plugin in ISOLATED_PLUGINS:
             continue
@@ -73,6 +84,47 @@ def pixel_array(ds: Dataset) -> np.ndarray:
     if not errors:
         raise RuntimeError(f"no decoder available for {getattr(ts, 'name', ts)}")
     raise RuntimeError("Unable to decode the pixel data: " + "; ".join(errors))
+
+
+def _libjpeg_turbo_applies(ds: Dataset, ts) -> bool:
+    if ts is None or int(ds.get("SamplesPerPixel", 1) or 1) != 1:
+        return False
+    if str(ts) == JPEG_EXTENDED:
+        return int(ds.get("BitsStored", 8) or 8) > 8
+    return str(ts) in JPEG_LOSSLESS
+
+
+def _libjpeg_turbo(ds: Dataset) -> np.ndarray:
+    """Decode grayscale 12-bit or lossless JPEG frames like ``ds.pixel_array`` would.
+
+    Raises ImportError when imagecodecs is not installed (the caller then uses pydicom's
+    plugins), or ValueError on corrupt or inconsistent data.
+    """
+    from imagecodecs import jpeg8_decode
+    from pydicom.encaps import generate_frames
+
+    nframes = int(ds.get("NumberOfFrames", 1) or 1)
+    rows, cols = int(ds.Rows), int(ds.Columns)
+    bits = int(ds.get("BitsStored", 16) or 16)
+    signed = int(ds.get("PixelRepresentation", 0) or 0) == 1
+    out = np.empty((nframes, rows, cols), np.int16 if signed else np.uint16)
+    count = 0
+    for i, fragment in enumerate(generate_frames(ds.PixelData, number_of_frames=nframes)):
+        if i >= nframes:
+            break
+        frame = np.asarray(jpeg8_decode(fragment))
+        if frame.shape != (rows, cols):
+            raise ValueError(f"frame {i}: {frame.shape} instead of {(rows, cols)}")
+        values = frame.astype(np.int32) & ((1 << bits) - 1)
+        if signed:  # stored as two's complement in BitsStored bits
+            values = np.where(values >= 1 << (bits - 1), values - (1 << bits), values)
+        out[i] = values
+        count += 1
+    if count != nframes:
+        raise ValueError(f"{count} frames instead of {nframes}")
+    if int(ds.get("BitsAllocated", 16) or 16) == 8:
+        out = out.astype(np.int8 if signed else np.uint8)
+    return out[0] if nframes == 1 else out
 
 
 def _native_ybr_to_rgb(ds: Dataset, decoder) -> np.ndarray:

@@ -19,7 +19,7 @@ datas += collect_data_files("gdcm")
 datas += collect_data_files("pydicom")
 datas += collect_data_files("nibabel")
 # decoder plugins are discovered through package metadata (entry points)
-for dist in ("pydicom", "pylibjpeg", "pylibjpeg-openjpeg", "pylibjpeg-libjpeg", "pyjpegls", "python-gdcm",
+for dist in ("pydicom", "pylibjpeg", "pylibjpeg-openjpeg", "pyjpegls", "python-gdcm", "imagecodecs",
              "imageio-ffmpeg", "nibabel", "SimpleITK", "numpy", "pillow", "medconv"):
     try:
         datas += copy_metadata(dist)
@@ -30,7 +30,10 @@ binaries = collect_dynamic_libs("gdcm") + collect_dynamic_libs("SimpleITK")
 hidden = (
     collect_submodules("pydicom.pixels")
     + collect_submodules("pylibjpeg")
-    + ["openjpeg", "libjpeg", "jpeg_ls", "_CharLS", "gdcm", "_gdcmswig"]
+    + ["openjpeg", "jpeg_ls", "_CharLS", "gdcm", "_gdcmswig"]
+    # imagecodecs: only the JPEG codec (libjpeg-turbo) is bundled, not its other ~70 codecs
+    + ["imagecodecs", "imagecodecs.imagecodecs", "imagecodecs._jpeg", "imagecodecs._shared",
+       "imagecodecs._shared_cython"]
     + collect_submodules("medconv")
 )
 excludes = ["tkinter", "matplotlib", "IPython", "PyQt5", "PyQt6", "pytest", "PySide6.QtWebEngineCore",

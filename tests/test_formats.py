@@ -179,3 +179,39 @@ def test_native_ybr_cine_is_converted_like_pydicom(tmp_path):
     ds.save_as(tmp_path / "ybr.dcm", enforce_file_format=True)
     ds = pydicom.dcmread(tmp_path / "ybr.dcm")
     assert np.array_equal(pixel_array(ds), ds.pixel_array)
+
+
+@pytest.mark.parametrize("signed", [False, True])
+def test_12_bit_and_lossless_jpeg_without_gpl_decoders(tmp_path, signed):
+    """12-bit JPEG Extended and JPEG Lossless are decoded with libjpeg-turbo (imagecodecs)."""
+    imagecodecs = pytest.importorskip("imagecodecs")
+    import pydicom
+    from pydicom.encaps import encapsulate
+    from pydicom.uid import CTImageStorage, JPEGExtended12Bit, JPEGLosslessSV1
+
+    from medconv.decoders import pixel_array
+
+    from .conftest import base_dataset
+
+    rng = np.random.default_rng(3)
+    y, x = np.mgrid[0:64, 0:80]
+    values = (600 * np.sin(x / 9) * np.cos(y / 7) + rng.normal(0, 20, (64, 80))).astype(np.int16)
+    if not signed:
+        values = (values + 1024).astype(np.uint16)
+    stored = (values.astype(np.int32) & 0xFFF).astype(np.uint16)  # 12-bit two's complement
+    for ts, kwargs, tolerance in (
+        (JPEGLosslessSV1, {"lossless": True, "bitspersample": 12}, 0),
+        (JPEGExtended12Bit, {"level": 95, "bitspersample": 12}, 40),
+    ):
+        ds = base_dataset(CTImageStorage, "CT", ts=ts)
+        ds.Rows, ds.Columns = values.shape
+        ds.SamplesPerPixel, ds.PhotometricInterpretation = 1, "MONOCHROME2"
+        ds.BitsAllocated, ds.BitsStored, ds.HighBit = 16, 12, 11
+        ds.PixelRepresentation = int(signed)
+        ds.PixelData = encapsulate([imagecodecs.jpeg8_encode(stored, **kwargs)])
+        ds["PixelData"].is_undefined_length = True
+        path = tmp_path / f"{ts.name[:10]}.dcm"
+        ds.save_as(path, enforce_file_format=True)
+        out = pixel_array(pydicom.dcmread(path))
+        assert out.dtype == (np.int16 if signed else np.uint16)
+        assert int(np.abs(out.astype(np.int32) - values).max()) <= tolerance, ts.name

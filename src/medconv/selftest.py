@@ -61,8 +61,8 @@ def _decoders(_tmp: Path) -> str:
     from pydicom.pixels import get_decoder
 
     wanted = {
-        "JPEGBaseline8Bit": {"pylibjpeg", "gdcm"},
-        "JPEGLossless": {"pylibjpeg", "gdcm"},
+        "JPEGBaseline8Bit": {"pillow", "gdcm"},
+        "JPEGLossless": {"gdcm"},
         "JPEGLSLossless": {"pyjpegls", "gdcm"},
         "JPEG2000Lossless": {"pylibjpeg", "gdcm"},
     }
@@ -71,11 +71,15 @@ def _decoders(_tmp: Path) -> str:
         have = set(get_decoder(getattr(uid, name)).available_plugins)
         if not plugins <= have:
             missing.append(f"{name}: {sorted(plugins - have)}")
-    extended = set(get_decoder(uid.JPEGExtended12Bit).available_plugins)
-    note = "12-bit JPEG Extended: " + ("yes" if "pylibjpeg" in extended else "no (optional [jpeg12] extra)")
     if missing:
         raise AssertionError("; ".join(missing))
-    return "pylibjpeg, gdcm, pyjpegls available · " + note
+    # 12-bit and lossless JPEG go through libjpeg-turbo: decode a real 12-bit stream
+    from imagecodecs import jpeg8_decode, jpeg8_encode
+
+    ramp = (np.arange(64 * 64, dtype=np.uint16).reshape(64, 64) % 4096).astype(np.uint16)
+    if not np.array_equal(jpeg8_decode(jpeg8_encode(ramp, lossless=True, bitspersample=12)), ramp):
+        raise AssertionError("libjpeg-turbo: 12-bit lossless round trip differs")
+    return "pillow, pylibjpeg, gdcm, pyjpegls, libjpeg-turbo (12-bit, lossless) available"
 
 
 def _isolated_decoder(_tmp: Path) -> str:

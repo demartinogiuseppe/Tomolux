@@ -77,6 +77,21 @@ def make_corpus(folder: Path) -> list[Path]:
     dicom("j2k.dcm", rng.integers(0, 4095, (64, 64), dtype=np.uint16), ts=uid.JPEG2000Lossless)
     dicom("multi.dcm", rng.integers(0, 4095, (4, 16, 20), dtype=np.uint16))
 
+    def jpeg(ts, **kwargs):  # 12-bit JPEG streams (libjpeg-turbo through imagecodecs)
+        def apply(ds):
+            import imagecodecs
+            from pydicom.encaps import encapsulate
+
+            ds.PixelData = encapsulate([imagecodecs.jpeg8_encode(ds.pixel_array, bitspersample=12, **kwargs)])
+            ds["PixelData"].is_undefined_length = True
+            ds.file_meta.TransferSyntaxUID = ts
+
+        return apply
+
+    smooth = (np.add.outer(np.arange(48), np.arange(64)) * 30 % 4096).astype(np.uint16)
+    dicom("jll.dcm", smooth, extra=jpeg(uid.JPEGLosslessSV1, lossless=True))
+    dicom("jext.dcm", smooth, extra=jpeg(uid.JPEGExtended12Bit, level=90))
+
     def regions(ds):
         item = Dataset()
         item.RegionSpatialFormat, item.RegionDataType, item.RegionFlags = 1, 1, 0

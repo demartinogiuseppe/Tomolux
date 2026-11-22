@@ -220,7 +220,6 @@ hashes) in `.medconv_watch.json` in the output folder.
 
 | Problem | Solution |
 |---|---|
-| "12-bit JPEG Extended needs the optional GPL decoder" | install from source with `pip install 'medconv[jpeg12]'` (the standalone app already includes it) |
 | A file is skipped with "Unable to decode the pixel data" | the compressed image is damaged; medconv rejects it without closing. Try another copy of the exam |
 | "… above the … MB limit" | the header asks for a huge image. If the file is genuine, raise `MEDCONV_MAX_MEMORY_MB` |
 | A CT looks washed out | choose a CT window (`-w soft`, `lung`, `bone`, …) or `-w auto` |
