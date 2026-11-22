@@ -168,6 +168,34 @@ To add a language, add a column to `tools/locales_src.py` and run it;
 - Hostile input files are handled defensively: see [docs/SECURITY.md](docs/SECURITY.md).
 - Details: [docs/LEGAL.md](docs/LEGAL.md). Dependency licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+## Related tools and prior art
+
+Everything medconv does exists somewhere else. What it adds is the combination: player and
+converter in one tool, cross-platform and MIT-licensed, with many input formats, lossless
+high-bit-depth export and privacy defaults. If one of these fits your need better, use it.
+
+| Tool | Overlap | Main differences |
+|---|---|---|
+| [MicroDicom](https://www.microdicom.com/) | Viewer; export to JPEG/PNG/TIFF/GIF and WMV/AVI/MP4 | Windows only, closed source, free for non-commercial use, DICOM only |
+| [RadiAnt](https://www.radiantviewer.com/) | Viewer with image and MP4 export, cine playback | Commercial, closed source |
+| [Weasis](https://github.com/nroduit/weasis) | Open-source viewer, PNG export | Java; no video export found |
+| [Horos](https://horosproject.org/) / OsiriX | Full viewer with movie export | macOS only |
+| [3D Slicer](https://www.slicer.org/) | Reads everything, MPR, segmentation, STL | Large research platform rather than a simple player/converter |
+| [DCMTK dcm2avi](https://dcmtk.org/en/dcmtk-expansion-modules/dcm2avi/) | Multi-frame DICOM → AVI with VOI windowing | AVI only, command line, commercial module |
+| [(X)MedCon](https://xmedcon.sourceforge.io/) | Converts DICOM, Interfile, NIfTI, Analyze, ECAT ↔ PNG/GIF; (L)GPL | Closest multi-format converter; no MP4, no modern player |
+| [dcm2niix](https://github.com/rordenlab/dcm2niix) | Lossless DICOM → NIfTI/NRRD | Research conversion, no images/videos |
+| [dicom2gif](https://pypi.org/project/dicom2gif/) | Python, cine → GIF/APNG/TIFF with windowing | No MP4, no player |
+| [DICOM Media Exporter](https://github.com/MedAI-Clemson/dicom-media-exporter) | Python + ffmpeg, ultrasound DICOM → MP4 | Batch extraction for AI datasets, no GUI |
+| [US-DICOMizer](https://scitepress.org/PublishedPapers/2025/133794) | Ultrasound anonymisation, cropping and tagging | Focused on preparing ultrasound datasets |
+
+The ultrasound masking follows a known technique: cropping to the *Sequence of Ultrasound
+Regions* before making videos (see e.g. [this 2020 study](https://pmc.ncbi.nlm.nih.gov/articles/PMC7256158)).
+
+Patents: a quick search (November 2026) found no patent specific to converting DICOM to
+standard images or video; these functions have long been common in viewers. This is
+not a freedom-to-operate opinion. H.264/HEVC codec patents are covered in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Development
 
 ```bash
