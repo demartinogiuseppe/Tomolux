@@ -31,6 +31,8 @@ combined a GPL decoder with OpenSSL 1.1.1 in one process.
   H.264/HEVC patents (`THIRD_PARTY_NOTICES.md`, `docs/LEGAL.md`).
 
 
+## [0.2.0] - 2026-11-22 [withdrawn]
+
 Tested on real exams from the NCI Imaging Data Commons (CT, MR, PET, NM, ultrasound,
 mammography, radiography, angiography, fluoroscopy; JPEG 2000, JPEG Lossless, 12-bit JPEG,
 Big Endian; a 1004-slice CT). Apps for Windows (x64), macOS (Apple Silicon) and Linux (x64).
@@ -95,7 +97,7 @@ Big Endian; a 1004-slice CT). Apps for Windows (x64), macOS (Apple Silicon) and 
   the file with an error and the application keeps running.
 - Defacing now runs before reformatting, so coronal and sagittal exports are defaced too.
 
-## [0.1.0] - 2026-11-22
+## [0.1.0] - 2026-11-22 [withdrawn]
 
 First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and Linux (x64).
 
