@@ -93,3 +93,15 @@ def _reformat_vectors(vectors, keeps_columns: bool) -> list[float] | None:
     n = np.cross(r, c)
     new_r = r if keeps_columns else c
     return [*map(float, new_r), *map(float, -n)]
+
+
+def mpr_planes(series: Series) -> tuple[str, str] | None:
+    """The two reformatted planes for a 3-plane view of a volume.
+
+    Returns (plane indexed by the acquired *row*, plane indexed by the acquired *column*);
+    e.g. for an axial acquisition ("coronal", "sagittal").
+    """
+    if "coronal" not in available_planes(series):
+        return None
+    row_axis, col_axis, _ = _axes(series)
+    return _AXIS_PLANE[col_axis], _AXIS_PLANE[row_axis]

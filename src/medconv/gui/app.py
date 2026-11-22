@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QGraphicsLineItem,
     QGraphicsPixmapItem,
     QGraphicsRectItem,
     QGraphicsScene,
@@ -57,6 +58,7 @@ from ..model import Series
 from ..reformat import available_planes, reformat
 from ..render import CT_PRESETS, Slab, render_frame, resolve_window, to_pil
 from ..security import safe_name
+from .layouts import LAYOUTS, LayoutController
 from .settings import Settings, SettingsDialog, apply_language, load_settings, save_settings
 from .tagbrowser import TagBrowser
 from .transport import PREVIEW_SIZE, TransportBar
@@ -192,6 +194,7 @@ class ImageView(QGraphicsView):
     window_drag = Signal(float, float)  # dx, dy in screen pixels
     hover = Signal(int, int)  # pixel row, col (or -1)
     rect_drawn = Signal(int, int, int, int)  # x0, y0, x1, y1 in image pixels (mask tool)
+    clicked = Signal(int, int)  # row, col of a left click without dragging
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -211,6 +214,24 @@ class ImageView(QGraphicsView):
         self._mask_start: QPointF | None = None
         self._rubber: QGraphicsRectItem | None = None
         self._outlines: list[QGraphicsRectItem] = []
+        self._press_pos: QPointF | None = None
+        self._cross: list[QGraphicsLineItem] = []
+
+    def set_crosshair(self, point: tuple[float, float] | None) -> None:
+        """Crosshair lines through image pixel (x, y); None hides them."""
+        for item in self._cross:
+            self.scene().removeItem(item)
+        self._cross = []
+        pm = self.item.pixmap()
+        if point is None or pm.isNull():
+            return
+        x, y = point[0] + 0.5, point[1] + 0.5
+        pen = QPen(QColor(0, 200, 255))
+        pen.setCosmetic(True)
+        for line in ((x, 0, x, pm.height()), (0, y, pm.width(), y)):
+            item = QGraphicsLineItem(*line, self.item)
+            item.setPen(pen)
+            self._cross.append(item)
 
     # ---------------------------------------------------------------- mask tool
 
@@ -281,6 +302,7 @@ class ImageView(QGraphicsView):
             return
         if event.button() == Qt.MouseButton.LeftButton:
             self._auto_fit = False
+            self._press_pos = event.position()
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:  # noqa: N802
@@ -303,6 +325,18 @@ class ImageView(QGraphicsView):
         if event.button() == Qt.MouseButton.RightButton:
             self._wl_origin = None
             return
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self._press_pos is not None
+            and self._mask_start is None
+            and (event.position() - self._press_pos).manhattanLength() < 4
+            and not self.item.pixmap().isNull()
+        ):
+            p = self._image_point(event.position())
+            pm = self.item.pixmap()
+            if 0 <= p.x() < pm.width() and 0 <= p.y() < pm.height():
+                self.clicked.emit(int(p.y()), int(p.x()))
+        self._press_pos = None
         if self._mask_start is not None and event.button() == Qt.MouseButton.LeftButton:
             end = self._image_point(event.position())
             start, self._mask_start = self._mask_start, None
@@ -482,7 +516,8 @@ class MainWindow(QMainWindow):
         central = QWidget()
         lay = QVBoxLayout(central)
         lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(self.view, 1)
+        self.layouts = LayoutController(self, ImageView)
+        lay.addWidget(self.layouts.build(self.view), 1)
         lay.addWidget(self.transport)
         self.setCentralWidget(central)
 
@@ -523,6 +558,18 @@ class MainWindow(QMainWindow):
         act(tr("Fit"), QStyle.StandardPixmap.SP_TitleBarMaxButton, self.view.fit, "F")
         tb.addSeparator()
         # manual masks: draw rectangles over burned-in text
+        self.layout_combo = QComboBox()
+        for mode in LAYOUTS:
+            self.layout_combo.addItem(tr(mode), mode)
+        self.layout_combo.setToolTip(tr("Layout: single view, side-by-side comparison, or 3 planes (Ctrl+1/2/3)"))
+        self.layout_combo.currentIndexChanged.connect(lambda _i: self.set_layout(self.layout_combo.currentData()))
+        tb.addWidget(self.layout_combo)
+        for n, mode in enumerate(LAYOUTS, 1):
+            a = QAction(self)
+            a.setShortcut(QKeySequence(f"Ctrl+{n}"))
+            a.triggered.connect(lambda _=False, m=mode: self.set_layout(m) if self.current else None)
+            self.addAction(a)
+        tb.addSeparator()
         self.tags_act = act(tr("DICOM tags"), QStyle.StandardPixmap.SP_FileDialogContentsView, self.show_tags, "Ctrl+T")
         self.mask_act = QAction(st.standardIcon(QStyle.StandardPixmap.SP_DialogNoButton), tr("Mask area"), self)
         self.mask_act.setCheckable(True)
@@ -670,6 +717,7 @@ class MainWindow(QMainWindow):
             self.export_act,
             self.mask_act,
             self.tags_act,
+            self.layout_combo,
             self.snap_act,
         ):
             wdg.setEnabled(on)
@@ -753,6 +801,7 @@ class MainWindow(QMainWindow):
             return
         self.transport.pause()
         self.series, self.states, self.reformats = series, {}, {}
+        self.layouts.refresh_series_list()
         self._populate_list(thumbs)
         self.select_index(0)
         msg = tr("{n} series loaded", n=len(series))
@@ -937,10 +986,28 @@ class MainWindow(QMainWindow):
         pix = render_frame(s, st.frame, st.window, st.invert, mask=self.hide_text, **self._view_kwargs(s))
         self.view.set_image(to_qimage(pix), s.pixel_aspect)
         self.view.set_outlines(s.hide_regions if st.plane == "acquired" else [])
+        self.layouts.update()
         key = (st.window, st.invert, self.hide_text, tuple(s.hide_regions), st.view_options())
         if key != getattr(self, "_preview_key", None):
             self._preview_key = key
             self.transport.invalidate_previews()
+
+    @staticmethod
+    def qimage(pixels) -> QImage:
+        return to_qimage(pixels)
+
+    def view_kwargs_for_reformat(self) -> dict:
+        """Display options of the current series, for its MPR views (no masks: other planes)."""
+        return self._view_kwargs(self.current) if self.current is not None else {}
+
+    def set_layout(self, mode: str) -> None:
+        if mode == "MPR" and not self.layouts._mpr_possible():
+            _message(self, QMessageBox.Icon.Information, tr("The 3-plane view needs a volume in its acquired plane."))
+            mode = "single"
+        self.layout_combo.blockSignals(True)
+        self.layout_combo.setCurrentIndex(max(0, self.layout_combo.findData(mode)))
+        self.layout_combo.blockSignals(False)
+        self.layouts.set_mode(mode)
 
     @property
     def hide_text(self) -> bool:
@@ -983,7 +1050,7 @@ class MainWindow(QMainWindow):
             )
         if s.hide_regions:
             rows.append((tr("Manual masks"), str(len(s.hide_regions))))
-        skip = {"plane_axes", "rows", "columns", "frames", "study"}
+        skip = {"plane_axes", "rows", "columns", "frames", "study", "orientation_vectors", "patient_orientation"}
         rows += [
             (tr(k.replace("_", " ").capitalize()), v)
             for k, v in s.info.items()

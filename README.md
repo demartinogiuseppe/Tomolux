@@ -71,6 +71,12 @@ medconv view /path/to/exam      # or: medconv-view
 - **Wheel**: change frame · **Ctrl+wheel**: zoom · **left drag**: pan · **double click / F**: fit
 - **Right drag**: window/level · presets and exact center/width in the side panel · **I**: invert · **R**: reset
 - **Plane**: axial / coronal / sagittal for volumes
+- **Layout** (toolbar, Ctrl+1/2/3):
+  - *single*: one view;
+  - *compare*: a second series side by side (e.g. current vs prior exam), with its own window
+    and scrolling synced by relative position;
+  - *MPR*: axial, coronal and sagittal at once, with a linked crosshair. Click any view to move
+    the others; the wheel scrolls the view under the mouse.
 - The status bar shows the pixel value under the cursor (HU for CT)
 - **Export…** writes the current series (with your window, plane and inversion) or all series,
   at 8-bit, 16-bit, full-range lossless or float depth;

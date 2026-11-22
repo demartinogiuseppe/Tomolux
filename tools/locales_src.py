@@ -923,6 +923,29 @@ T: dict[str, tuple[str, str, str, str]] = {
         "{label}: Farbtabellen werden nur auf 8-Bit-Ausgabe angewendet",
         "{label}: los mapas de color solo se aplican a la salida de 8 bits",
     ),
+    # ------------------------------------------------------------------ layouts
+    "single": ("singolo", "simple", "einzeln", "simple"),
+    "compare": ("confronto", "comparaison", "Vergleich", "comparación"),
+    "MPR": ("MPR", "MPR", "MPR", "MPR"),
+    "Layout: single view, side-by-side comparison, or 3 planes (Ctrl+1/2/3)": (
+        "Layout: vista singola, confronto affiancato o 3 piani (Ctrl+1/2/3)",
+        "Disposition : vue simple, comparaison côte à côte ou 3 plans (Ctrl+1/2/3)",
+        "Layout: Einzelansicht, Vergleich nebeneinander oder 3 Ebenen (Strg+1/2/3)",
+        "Diseño: vista simple, comparación lado a lado o 3 planos (Ctrl+1/2/3)",
+    ),
+    "Sync": ("Sincronizza", "Synchro", "Synchron", "Sincronizar"),
+    "Scroll both series together (same relative position)": (
+        "Scorri le due serie insieme (stessa posizione relativa)",
+        "Faire défiler les deux séries ensemble (même position relative)",
+        "Beide Serien gemeinsam blättern (gleiche relative Position)",
+        "Desplazar ambas series a la vez (misma posición relativa)",
+    ),
+    "The 3-plane view needs a volume in its acquired plane.": (
+        "La vista a 3 piani richiede un volume nel suo piano acquisito.",
+        "La vue 3 plans nécessite un volume dans son plan d'acquisition.",
+        "Die 3-Ebenen-Ansicht benötigt ein Volumen in seiner Aufnahmeebene.",
+        "La vista de 3 planos necesita un volumen en su plano adquirido.",
+    ),
     # ------------------------------------------------------------------ export messages
     "{label}: colour/video data is 8-bit; exported at depth 8": (
         "{label}: i dati a colori/video sono a 8 bit; esportati a profondità 8",
