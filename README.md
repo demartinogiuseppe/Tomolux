@@ -142,6 +142,17 @@ Video codecs (`--video-codec`):
 
 `auto` picks the right one for the depth.
 
+### Annotations and contact sheets
+
+- `--annotate` (or *Add scale bar and orientation letters* in the player's export dialog)
+  burns two things into 8-bit images and videos:
+  - a **scale bar** in mm/cm, from the pixel spacing or, for ultrasound, the probe calibration;
+  - **orientation letters**: R/L, A/P, S/I from the DICOM direction cosines, oblique planes
+    included. Coronal/sagittal reformats get the right letters too.
+- Formats `sheet` and `pdf` write a **contact sheet**: up to `--sheet-tiles` frames
+  (default 30) on one PNG, or on A4-like PDF pages. Each frame is numbered, with a caption
+  and a "not for diagnostic use" footer.
+
 ### Windows (`-w`)
 - `dicom` (default): the window stored in the file, or `auto` if missing
 - `auto`: 0.5–99.5 percentile over the whole series (no flicker in videos)

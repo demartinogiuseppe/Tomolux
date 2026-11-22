@@ -68,5 +68,28 @@ def reformat(series: Series, plane: str) -> Series:
         hide_regions=[],
         mask_status="unavailable" if series.burned_in_risk else series.mask_status,
         mask_reason=N_("regions apply to the acquired plane only") if series.burned_in_risk else "",
-        info={**series.info, "frames": out.shape[0], "rows": out.shape[1], "columns": out.shape[2]},
+        info={
+            **series.info,
+            "frames": out.shape[0],
+            "rows": out.shape[1],
+            "columns": out.shape[2],
+            "orientation_vectors": _reformat_vectors(
+                series.info.get("orientation_vectors"), plane == _AXIS_PLANE[col_axis]
+            ),
+        },
     )
+
+
+def _reformat_vectors(vectors, keeps_columns: bool) -> list[float] | None:
+    """Direction cosines of a reformatted plane.
+
+    Slices are stacked along n = row x column (index grows with n) and shown reversed, so
+    the new image rows run along -n. The new columns keep the old column direction
+    (``keeps_columns``) or take the old row direction.
+    """
+    if not isinstance(vectors, (list, tuple)) or len(vectors) != 6:
+        return None
+    r, c = np.asarray(vectors[:3], float), np.asarray(vectors[3:], float)
+    n = np.cross(r, c)
+    new_r = r if keeps_columns else c
+    return [*map(float, new_r), *map(float, -n)]

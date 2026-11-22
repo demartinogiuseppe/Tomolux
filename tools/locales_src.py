@@ -837,6 +837,44 @@ T: dict[str, tuple[str, str, str, str]] = {
         "(Werte, die eine Person identifizieren können, sind ausgeblendet; mit --show-patient-data anzeigen)",
         "(los valores que pueden identificar a una persona están ocultos; use --show-patient-data para verlos)",
     ),
+    # ------------------------------------------------------------------ annotations / contact sheets
+    "Add scale bar and orientation letters (8-bit output)": (
+        "Aggiungi barra di scala e lettere di orientamento (export a 8 bit)",
+        "Ajouter une barre d'échelle et les lettres d'orientation (sortie 8 bits)",
+        "Maßstabsleiste und Orientierungsbuchstaben hinzufügen (8-Bit-Ausgabe)",
+        "Añadir barra de escala y letras de orientación (salida de 8 bits)",
+    ),
+    "Contact sheet": ("Tavola riassuntiva", "Planche contact", "Kontaktbogen", "Hoja de contactos"),
+    "Many frames of the series on one page (PNG) or on A4-like pages (PDF)": (
+        "Molti fotogrammi della serie in una pagina (PNG) o su pagine tipo A4 (PDF)",
+        "Plusieurs images de la série sur une page (PNG) ou sur des pages type A4 (PDF)",
+        "Viele Bilder der Serie auf einer Seite (PNG) oder auf A4-ähnlichen Seiten (PDF)",
+        "Muchos fotogramas de la serie en una página (PNG) o en páginas tipo A4 (PDF)",
+    ),
+    "burn a scale bar and orientation letters into 8-bit images and videos": (
+        "imprimi barra di scala e lettere di orientamento nelle immagini e nei video a 8 bit",
+        "incruster une barre d'échelle et les lettres d'orientation dans les images et vidéos 8 bits",
+        "Maßstabsleiste und Orientierungsbuchstaben in 8-Bit-Bilder und -Videos einbrennen",
+        "incrustar barra de escala y letras de orientación en imágenes y vídeos de 8 bits",
+    ),
+    "frames on a contact sheet (formats 'sheet' and 'pdf'); default 30": (
+        "fotogrammi nella tavola riassuntiva (formati 'sheet' e 'pdf'); predefinito 30",
+        "images sur une planche contact (formats 'sheet' et 'pdf') ; 30 par défaut",
+        "Bilder auf einem Kontaktbogen (Formate 'sheet' und 'pdf'); Standard 30",
+        "fotogramas en una hoja de contactos (formatos 'sheet' y 'pdf'); predeterminado 30",
+    ),
+    "{label}: annotations are only added to 8-bit output": (
+        "{label}: le annotazioni si aggiungono solo agli export a 8 bit",
+        "{label} : les annotations ne sont ajoutées qu'à la sortie 8 bits",
+        "{label}: Anmerkungen werden nur zur 8-Bit-Ausgabe hinzugefügt",
+        "{label}: las anotaciones solo se añaden a la salida de 8 bits",
+    ),
+    "{n} of {total} frames": (
+        "{n} di {total} fotogrammi",
+        "{n} sur {total} images",
+        "{n} von {total} Bildern",
+        "{n} de {total} fotogramas",
+    ),
     # ------------------------------------------------------------------ export messages
     "{label}: colour/video data is 8-bit; exported at depth 8": (
         "{label}: i dati a colori/video sono a 8 bit; esportati a profondità 8",

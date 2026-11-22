@@ -126,8 +126,9 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
         raise ValueError(f"{path.name}: RGB {fmt} is not supported")
     try:
         img = nib.as_closest_canonical(img)  # RAS+
+        oriented = True
     except Exception:  # noqa: BLE001 - Analyze without orientation: keep voxel order
-        pass
+        oriented = False
     check_size(float(np.prod(img.shape)) * 4, f"{fmt} volume")
     data = np.asarray(img.dataobj, dtype=np.float32)
     slope, inter = img.header.get_slope_inter() if hasattr(img.header, "get_slope_inter") else (None, None)
@@ -137,7 +138,9 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
     while data.ndim < 3:
         data = data[..., np.newaxis]
     base = f"{fmt.upper()}_{_hash(str(path.resolve()))}"
-    info = {"format": fmt, "dims": list(img.shape), "voxel_mm": zooms[:3]}
+    info: dict[str, object] = {"format": fmt, "dims": list(img.shape), "voxel_mm": zooms[:3]}
+    if oriented:  # frames are radiological axial: columns -> patient left, rows -> posterior
+        info["orientation_vectors"] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
 
     def to_frames(vol: np.ndarray) -> np.ndarray:
         # (x,y,z) RAS -> (z, rows=anterior..posterior, cols=right..left)
@@ -186,8 +189,11 @@ def load_itk(path: Path) -> list[Series]:
     if img.GetDimension() == 3 and ncomp == 1:
         try:
             img = sitk.DICOMOrient(img, "LPS")  # i->L, j->P, k->S: radiological axial stacks
+            oriented = True
         except RuntimeError:
-            pass
+            oriented = False
+    else:
+        oriented = False
     arr = sitk.GetArrayFromImage(img)
     sp = list(img.GetSpacing()) + [1.0]
     if img.GetDimension() == 2:
@@ -196,7 +202,9 @@ def load_itk(path: Path) -> list[Series]:
     else:
         spacing = (sp[2], sp[1], sp[0])
     fmt = full_suffix(path).lstrip(".").upper().replace(".GZ", "")
-    info = {"format": fmt, "dims": list(img.GetSize()), "voxel_mm": sp[:3]}
+    info: dict[str, object] = {"format": fmt, "dims": list(img.GetSize()), "voxel_mm": sp[:3]}
+    if oriented:
+        info["orientation_vectors"] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
     label = f"{fmt}_{_hash(str(path.resolve()))}"
     if ncomp in (3, 4):
         arr = arr[..., :3]

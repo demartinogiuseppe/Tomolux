@@ -10,19 +10,22 @@ import numpy as np
 from PIL import Image
 
 from . import __version__
+from .annotate import annotate, orientation_labels, output_mm_per_px
 from .i18n import tr
 from .lazy import frame_min_max
 from .masking import UNAVAILABLE, mask_pixels
 from .model import Series
 from .render import encode_full_range, full_range_encoding, render_frame, resolve_window, to_pil
 from .security import output_path, safe_name
+from .sheets import contact_sheet
 from .video import CODEC_EXT, VideoWriter, iter_video_frames, transcode_to_mp4
 
 IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "tiff": "TIFF"}
 VIDEO_FORMATS = {"mp4", "mkv", "gif"}
-ALL_FORMATS = tuple(IMAGE_FORMATS) + tuple(sorted(VIDEO_FORMATS)) + ("auto",)
+SHEET_FORMATS = {"sheet", "pdf"}  # contact sheet as PNG / multi-page PDF
+ALL_FORMATS = tuple(IMAGE_FORMATS) + tuple(sorted(VIDEO_FORMATS)) + tuple(sorted(SHEET_FORMATS)) + ("auto",)
 DEPTHS = ("8", "16", "full", "float")
-EIGHT_BIT_ONLY = {"jpg", "gif"}
+EIGHT_BIT_ONLY = {"jpg", "gif", "sheet", "pdf"}
 
 DEFAULT_FPS = {"cine": 15.0, "video": 25.0, "volume": 10.0, "image": 1.0}
 
@@ -108,11 +111,15 @@ def export_series(
     video_codec: str = "auto",
     notes: list[str] | None = None,
     anonymize: bool = True,
+    annotations: bool = False,
+    sheet_tiles: int = 30,
 ) -> list[Path]:
     """Export ``series`` into ``outdir``; returns written paths. See ``plan_export`` for depths.
 
-    ``anonymize`` (default on): black out burned-in text outside the ultrasound image
-    regions. Exported files never carry DICOM metadata either way.
+    ``anonymize`` (default on): black out burned-in text (ultrasound regions, manual masks).
+    Exported files never carry DICOM metadata either way.
+    ``annotations``: burn a scale bar and orientation letters into 8-bit images and videos.
+    ``sheet``/``pdf`` formats write a contact sheet of up to ``sheet_tiles`` frames.
     """
     plan = plan_export(series, formats, depth, video_codec)
     if notes is not None:
@@ -151,6 +158,15 @@ def export_series(
         if not fmts:
             return written
 
+    sheet_fmts = [f for f in fmts if f in SHEET_FORMATS]
+    if sheet_fmts:
+        written += contact_sheet(
+            series, outdir, label, sheet_fmts, window, invert, mask, sheet_tiles, orientation=annotations
+        )
+        fmts = [f for f in fmts if f not in SHEET_FORMATS]
+        if not fmts:
+            return written
+
     exact = depth in ("full", "float")
     if exact and (abs(scale - 1.0) > 1e-3 or (fix_aspect and abs(series.pixel_aspect - 1.0) > 1e-3)):
         scale, fix_aspect = 1.0, False
@@ -164,6 +180,11 @@ def export_series(
             )
 
     images, mapping = _iter_images(series, window, invert, scale, fix_aspect, depth, mask)
+    if annotations:
+        if depth == "8":
+            images = _annotated(images, output_mm_per_px(series, scale, fix_aspect), orientation_labels(series))
+        elif notes is not None:
+            notes.append(tr("{label}: annotations are only added to 8-bit output", label=series.label))
     sinks = [_make_sink(fmt, outdir, label, rate, plan.codec, depth) for fmt in fmts]
     count = 0
     for im in images:
@@ -175,6 +196,11 @@ def export_series(
     if depth != "8" and written:
         written.append(_write_sidecar(series, outdir, label, depth, mapping, rate, scale, fix_aspect))
     return written
+
+
+def _annotated(images, mm_per_px, labels):
+    for im in images:
+        yield annotate(im, mm_per_px, labels)
 
 
 def _iter_images(series: Series, window, invert, scale: float, fix_aspect: bool, depth: str = "8", mask: bool = False):

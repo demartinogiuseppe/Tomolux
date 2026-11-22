@@ -150,6 +150,8 @@ def cmd_convert(args) -> int:
                 fps=args.fps,
                 fix_aspect=not args.no_aspect,
                 depth=args.depth,
+                annotations=args.annotate,
+                sheet_tiles=args.sheet_tiles,
                 video_codec=args.video_codec,
                 notes=notes,
                 anonymize=anonymize,
@@ -327,6 +329,19 @@ def build_parser() -> argparse.ArgumentParser:
         type=_rect,
         metavar="X0,Y0,X1,Y1",
         help=tr("black out this rectangle (pixels, inclusive) in every image; repeatable"),
+    )
+    sp.add_argument(
+        "-a",
+        "--annotate",
+        action="store_true",
+        help=tr("burn a scale bar and orientation letters into 8-bit images and videos"),
+    )
+    sp.add_argument(
+        "--sheet-tiles",
+        type=int,
+        default=30,
+        metavar="N",
+        help=tr("frames on a contact sheet (formats 'sheet' and 'pdf'); default 30"),
     )
     sp.add_argument(
         "--no-anonymize", action="store_true", help=tr("keep burned-in text in ultrasound images (default: masked)")

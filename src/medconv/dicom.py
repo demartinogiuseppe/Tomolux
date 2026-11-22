@@ -151,7 +151,36 @@ def _pixel_spacing(ds: Dataset) -> tuple[float, float] | None:
                 return row, col
         except (TypeError, ValueError):
             pass
+    return _ultrasound_spacing(ds)
+
+
+def _ultrasound_spacing(ds: Dataset) -> tuple[float, float] | None:
+    """Physical calibration of a 2D ultrasound region (cm per pixel) as (row, col) mm."""
+    for item in ds.get("SequenceOfUltrasoundRegions") or []:
+        try:
+            if int(item.get("RegionSpatialFormat", 0)) != 1:  # 1 = 2D tissue/flow image
+                continue
+            if int(item.PhysicalUnitsXDirection) != 3 or int(item.PhysicalUnitsYDirection) != 3:  # 3 = cm
+                continue
+            dx, dy = abs(float(item.PhysicalDeltaX)) * 10, abs(float(item.PhysicalDeltaY)) * 10
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if dx > 0 and dy > 0:
+            return dy, dx
     return None
+
+
+def _orientation_vectors(ds: Dataset) -> list[float] | None:
+    """Row and column direction cosines (ImageOrientationPatient), LPS."""
+    iop = ds.get("ImageOrientationPatient")
+    if iop is None:
+        item = _functional(ds, "PlaneOrientationSequence", 0)
+        iop = item.get("ImageOrientationPatient") if item is not None else None
+    try:
+        values = [float(v) for v in iop] if iop is not None else []
+    except (TypeError, ValueError):
+        return None
+    return values if len(values) == 6 else None
 
 
 def _slice_spacing(ds: Dataset) -> float | None:
@@ -299,6 +328,8 @@ def _summary(ds: Dataset) -> dict[str, object]:
         "manufacturer": str(ds.get("Manufacturer", "")),
         "series_description": str(ds.get("SeriesDescription", "")),
         "plane_axes": _plane_axes(ds),
+        "orientation_vectors": _orientation_vectors(ds),
+        "patient_orientation": [str(v) for v in ds.get("PatientOrientation", [])] or None,
         # grouping key only: a hash, never the UID itself
         "study": _short_hash(str(ds.get("StudyInstanceUID", ""))) if ds.get("StudyInstanceUID") else "",
         "study_description": str(ds.get("StudyDescription", "")),

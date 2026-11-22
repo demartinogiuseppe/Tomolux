@@ -332,8 +332,11 @@ class ExportDialog(QDialog):
 
         fmt_row = QHBoxLayout()
         self.formats: dict[str, QCheckBox] = {}
-        for f in ("png", "jpg", "tiff", "mp4", "mkv", "gif"):
-            cb = QCheckBox(f.upper())
+        names = {"sheet": tr("Contact sheet"), "pdf": "PDF"}
+        for f in ("png", "jpg", "tiff", "mp4", "mkv", "gif", "sheet", "pdf"):
+            cb = QCheckBox(names.get(f, f.upper()))
+            if f in names:
+                cb.setToolTip(tr("Many frames of the series on one page (PNG) or on A4-like pages (PDF)"))
             cb.setChecked(f in ("png", "mp4"))
             self.formats[f] = cb
             fmt_row.addWidget(cb)
@@ -393,6 +396,8 @@ class ExportDialog(QDialog):
         self.anonymize = QCheckBox(tr("Anonymize: hide burned-in text in ultrasound images"))
         self.anonymize.setChecked(anonymize)
         form.addRow(self.anonymize)
+        self.annotate = QCheckBox(tr("Add scale bar and orientation letters (8-bit output)"))
+        form.addRow(self.annotate)
         note = QLabel(
             tr(
                 "Exported files carry no DICOM metadata. Burned-in text can only be removed from "
@@ -1102,6 +1107,7 @@ class MainWindow(QMainWindow):
             depth=dlg.depth.currentData(),
             video_codec=dlg.codec.currentData(),
             anonymize=dlg.anonymize.isChecked(),
+            annotations=dlg.annotate.isChecked(),
         )
         if dlg.scope_current.isChecked():
             try:  # report impossible combinations before starting
