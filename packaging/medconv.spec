@@ -52,6 +52,13 @@ common = dict(pathex=[str(ROOT / "src"), str(ROOT / "packaging")], binaries=bina
               excludes=excludes, noarchive=False)
 a_gui = Analysis([str(ROOT / "packaging" / "entry_gui.py")], **common)
 a_cli = Analysis([str(ROOT / "packaging" / "entry_cli.py")], **common)
+# release builds: imageio-ffmpeg's own ffmpeg download (pulled in by its PyInstaller hook)
+# must not be in the app, only the program built from source
+if FFMPEG_DIR:
+    for a in (a_gui, a_cli):
+        a.datas = [d for d in a.datas if "imageio_ffmpeg/binaries" not in d[0].replace("\\", "/")]
+        a.binaries = [b for b in a.binaries if "imageio_ffmpeg/binaries" not in b[0].replace("\\", "/")]
+
 # Linux: no unused Qt plugins (GTK theme, kiosk platforms) nor the libraries only they need
 a_gui.binaries = prune_linux(a_gui.binaries)
 a_cli.binaries = prune_linux(a_cli.binaries)

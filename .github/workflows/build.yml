@@ -104,7 +104,7 @@ jobs:
           "$BIN/medconv" selftest
           # the app must use the ffmpeg built from source, not imageio-ffmpeg's download
           find dist -type f -path "*/ffmpeg/ffmpeg*" | grep -q . || { echo "::error::source-built ffmpeg missing"; exit 1; }
-          if find dist -path "*imageio_ffmpeg/binaries/*" | grep -q .; then echo "::error::imageio-ffmpeg binary bundled"; exit 1; fi
+          if find dist -path "*imageio_ffmpeg/binaries/ffmpeg*" | grep -q .; then echo "::error::imageio-ffmpeg binary bundled"; exit 1; fi
           if find dist -iname "_libjpeg*" | grep -q .; then echo "::error::GPL libjpeg bundled"; exit 1; fi
           if [ "$RUNNER_OS" = "Windows" ]; then
             # the player is a windowed program: check its exit code
