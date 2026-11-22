@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-22
+
+Tested on real exams from the NCI Imaging Data Commons (CT, MR, PET, NM, ultrasound,
+mammography, radiography, angiography, fluoroscopy; JPEG 2000, JPEG Lossless, 12-bit JPEG,
+Big Endian; a 1004-slice CT). Apps for Windows (x64), macOS (Apple Silicon) and Linux (x64).
+
 ### Added
 - **Player layouts**: side-by-side comparison of two series with linked scrolling, and a
   three-plane MPR view (axial, coronal, sagittal) with a linked crosshair (Ctrl+1/2/3).
@@ -89,5 +95,6 @@ First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and
   ffmpeg input whitelists, memory caps, terminal escapes).
 - `medconv selftest` / `medconv-view --self-test`.
 
-[Unreleased]: https://github.com/demartinogiuseppe/medconv/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/demartinogiuseppe/medconv/releases/tag/v0.1.0
+[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/demartinogiuseppe/MedConv/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/demartinogiuseppe/MedConv/releases/tag/v0.1.0
