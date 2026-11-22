@@ -5,7 +5,31 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-22
+## [0.2.1] - 2026-11-22
+
+Licence review of the standalone apps before making the project public. Releases
+v0.1.0 and v0.2.0 were withdrawn: their apps lacked several licence notices and
+combined a GPL decoder with OpenSSL 1.1.1 in one process.
+
+### Changed
+- **No GPL code inside the app.** 12-bit JPEG Extended and JPEG Lossless are decoded with
+  libjpeg-turbo (imagecodecs, BSD) instead of the GPL-3.0 libjpeg 9; on real CTs lossless
+  results are identical and 12-bit lossy ones within +-2 (normal between decoders). The
+  `[jpeg12]` extra is gone.
+- **ffmpeg built from source** (`packaging/ffmpeg/build.sh`: ffmpeg 9.0.2 with only its
+  native codecs, x264 and x265 10-bit; GPL-2.0-or-later), run as a separate program.
+- **Every release carries the corresponding source** of the (L)GPL components: the exact
+  ffmpeg/x264/x265 sources with the build script, and the Qt and Qt for Python sources.
+- **Complete licence notices in each app**: Python, Qt with the attributions of its
+  third-party code, PySide6, ICU, ITK, GDCM with OpenSSL, libjpeg-turbo, CharLS,
+  pyjpegls, ffmpeg, x264, x265, and on Linux the system libraries included.
+- Linux app: no GTK theme plugin and none of the ~50 libraries only it needed; common LGPL
+  system libraries (GLib, D-Bus, systemd, libgcrypt) are used from the system. Smaller
+  download (Linux 179 MB, Windows 115 MB, macOS 108 MB).
+- The apps are built from exact package versions (`packaging/constraints.txt`).
+- macOS category "Utilities" instead of "Medical"; DICOM® trademark notice; notes on
+  H.264/HEVC patents (`THIRD_PARTY_NOTICES.md`, `docs/LEGAL.md`).
+
 
 Tested on real exams from the NCI Imaging Data Commons (CT, MR, PET, NM, ultrasound,
 mammography, radiography, angiography, fluoroscopy; JPEG 2000, JPEG Lossless, 12-bit JPEG,
@@ -95,6 +119,7 @@ First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and
   ffmpeg input whitelists, memory caps, terminal escapes).
 - `medconv selftest` / `medconv-view --self-test`.
 
-[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/demartinogiuseppe/MedConv/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/demartinogiuseppe/MedConv/releases/tag/v0.1.0

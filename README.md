@@ -36,7 +36,7 @@ GitHub Actions for **Windows (x64)**, **macOS (Apple Silicon)** and **Linux (x64
   - **Windows** SmartScreen: *More info → Run anyway*.
   - **macOS**: right-click the app → *Open*, or run
     `xattr -dr com.apple.quarantine medconv.app`.
-- Download size: about 115 MB (macOS), 135 MB (Windows) and 240 MB (Linux).
+- Download size: about 110 MB (macOS), 115 MB (Windows) and 180 MB (Linux).
 - `medconv selftest` (or `medconv-view --self-test`) checks every component of the
   installation.
 - **Licences**: medconv is MIT; the app also contains Qt (LGPL-3.0) and permissively

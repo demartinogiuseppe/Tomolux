@@ -192,6 +192,29 @@ def libjpeg_turbo(out: Path) -> str:
     return f"libjpeg-turbo {version} (imagecodecs {imagecodecs.__version__})"
 
 
+def pyjpegls(out: Path) -> str:
+    """pyjpegls ships no licence file in its wheel: take its own and CharLS's."""
+    from importlib.metadata import version as dist_version
+
+    version = dist_version("pyjpegls")
+    dest = out / "pyjpegls"
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "LICENSE").write_bytes(
+        fetch(
+            f"https://raw.githubusercontent.com/pydicom/pyjpegls/v{version}/license.txt",
+            f"https://raw.githubusercontent.com/pydicom/pyjpegls/{version}/license.txt",
+            "https://raw.githubusercontent.com/pydicom/pyjpegls/main/license.txt",
+        )
+    )
+    (dest / "CharLS-LICENSE.md").write_bytes(
+        fetch(
+            "https://raw.githubusercontent.com/team-charls/charls/main/LICENSE.md",
+            "https://raw.githubusercontent.com/team-charls/charls/master/LICENSE.md",
+        )
+    )
+    return f"pyjpegls {version} and CharLS licences"
+
+
 def main(argv: list[str]) -> int:
     out = Path(argv[0])
     if out.exists():
@@ -199,7 +222,7 @@ def main(argv: list[str]) -> int:
     lic, src = out / "licenses", out / "sources"
     lic.mkdir(parents=True)
     src.mkdir(parents=True)
-    lines = [qt(lic, src), itk(lic), gdcm(lic), libjpeg_turbo(lic)]
+    lines = [qt(lic, src), itk(lic), gdcm(lic), libjpeg_turbo(lic), pyjpegls(lic)]
     (lic / "versions.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     return 0

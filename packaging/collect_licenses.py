@@ -104,7 +104,7 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(src, dst)
                     copied += 1
-        if not copied and name not in ("PySide6_Essentials", "shiboken6", "medconv"):
+        if not copied and name not in ("PySide6_Essentials", "shiboken6", "medconv", "pyjpegls"):
             print(f"note: {name} ships no licence file in its wheel")
     try:
         from PySide6.QtCore import qVersion
