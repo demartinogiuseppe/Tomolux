@@ -1,9 +1,10 @@
 name: tests
 
+# Manual only (Actions tab -> tests -> Run workflow), to save the Actions minutes of the
+# private repository. To run on every push again, add back:
+#   push: {branches: [main]}
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
