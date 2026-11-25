@@ -9,10 +9,18 @@ Se qualcosa va storto non mandare il file: manda la descrizione (`medconv info C
 non mostra dati del paziente).
 
 ## 0. Preparazione
-- [ ] Scarica l'archivio della build dalla pagina *Actions → build* (o dalla release) e scompattalo.
+- [ ] Scarica l'archivio per il tuo sistema dalla pagina della release (o da *Actions → build apps*) e scompattalo.
 - [ ] `medconv selftest` stampa `all checks passed`.
-- [ ] Avvia `medconv-view`: la finestra si apre senza errori, in inglese.
+- [ ] Avvia `medconv-view`: compaiono le **condizioni d'uso** (non è un dispositivo medico, così com'è, nessuna responsabilità).
+- [ ] Premi *Quit*: l'app si chiude. Riavvia e premi *I accept*: si apre la finestra, in inglese.
+- [ ] Riavvia ancora: le condizioni non vengono richieste una seconda volta.
 - [ ] *Settings → Language → Italiano*: l'interfaccia passa in italiano; riavvia e resta in italiano.
+
+## 0bis. Avvisi legali dentro l'app
+- [ ] *About* / *Informazioni*: compaiono "non è un dispositivo medico", "così com'è" e l'esclusione di responsabilità.
+- [ ] `medconv terms` stampa le condizioni; `medconv --version` riporta l'avviso.
+- [ ] Nella cartella dell'app ci sono `DISCLAIMER.md`, `BUNDLE_LICENSE.txt`, `THIRD_PARTY_NOTICES.md` e la cartella `licenses` (con `qt`, `ffmpeg`, `Python`, `VERSIONS.txt`).
+- [ ] Sulla pagina della release ci sono `ffmpeg-sources.tar.gz` e i sorgenti di Qt e PySide6.
 
 ## 1. Un CD o DVD di un ospedale
 - [ ] *Apri cartella* sulla radice del disco (dove c'è `DICOMDIR`): compaiono gli studi, non i file del viewer del CD.
