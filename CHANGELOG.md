@@ -14,6 +14,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
   that use these fields. Tomolux also uses `cal_min`/`cal_max` of NIfTI/Analyze files made
   elsewhere as their initial window. The voxel values are unchanged.
 
+### Changed
+- README and manuals put teaching first (lessons, talks, courses, outreach), with a
+  three-step guide to a teaching case.
+- `tools/demo_video.py` records a short demo of the player from synthetic data only
+  (CT phantom, ultrasound clip with a made-up name), in Italian or English.
+
 ## [0.3.0] - 2026-11-29
 
 ### Changed

@@ -1,9 +1,14 @@
 # Manuale di Tomolux
 
 Tomolux apre immagini e video medici (DICOM, NIfTI, NRRD, Interfile, file video) e li
-converte in immagini, video, schede PDF o copie DICOM comuni. È pensato per didattica,
-presentazioni, ricerca e archivi personali. **Non è un dispositivo medico e non va usato
-per la diagnosi.**
+converte in immagini, video, schede PDF o copie DICOM comuni. È pensato soprattutto per la
+**didattica**: lezioni, presentazioni, corsi e divulgazione. Serve anche per la ricerca e
+per gli archivi personali. **Non è un dispositivo medico e non va usato per la diagnosi.**
+
+**Un caso didattico in tre passi:** apri l'esame (sezione 2), scegli le immagini e la
+finestra da mostrare (sezione 3), poi *Esporta…* con il profilo **slides** o **teaching**
+(sezione 5). Prima di mostrare le immagini, controlla a occhio che non sia rimasto nessun
+dato del paziente (sezione 4).
 
 Il manuale è organizzato per attività. Il riferimento completo delle opzioni è nel
 [README](../../README.md) (in inglese); ogni comando ha anche `--help`.

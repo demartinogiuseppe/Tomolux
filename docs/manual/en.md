@@ -1,9 +1,14 @@
 # Tomolux user manual
 
 Tomolux opens medical images and videos (DICOM, NIfTI, NRRD, Interfile, video files)
-and converts them to ordinary images, videos, PDF sheets or DICOM copies. It is meant for
-teaching, presentations, research and personal archives. **It is not a medical device
-and must not be used for diagnosis.**
+and converts them to ordinary images, videos, PDF sheets or DICOM copies. It is made above
+all for **teaching**: lessons, talks, courses and outreach. It also serves research and
+personal archives. **It is not a medical device and must not be used for diagnosis.**
+
+**A teaching case in three steps:** open the exam (section 2), choose the frames and the
+window you want to show (section 3), then *Export…* with the **slides** or **teaching**
+profile (section 5). Before showing the images, check by eye that no patient data is
+left (section 4).
 
 This manual is organised by task. The full reference of options is in the
 [README](../../README.md); every command also has `--help`.

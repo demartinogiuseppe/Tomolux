@@ -2,7 +2,16 @@
 
 *(formerly medconv)*
 
-Tomolux opens medical imaging files and converts them to formats anyone can use. It reads DICOM (ultrasound, CT, MR,
+Tomolux is made for **teaching and outreach**: it turns medical exams into images, videos
+and handouts for lessons, talks and courses, with the patient data burned into the images
+removed. Typical uses:
+
+- an ultrasound clip or a CT scroll-through as **MP4** that plays in PowerPoint and Keynote;
+- key images as **PNG** with scale bar and orientation letters, or a whole exam as a **PDF** sheet;
+- coronal and sagittal planes, CT windows, colour maps for PET and nuclear medicine;
+- **anonymized** DICOM copies to share a teaching case, with burned-in text masked.
+
+It reads DICOM (ultrasound, CT, MR,
 nuclear medicine, angiography, endoscopy, ...), NIfTI, Analyze, MGH, NRRD, MetaImage,
 Interfile, ECAT 7 and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP4 / GIF**,
 PDF contact sheets, DICOM Secondary Capture and, for research software, volume files
