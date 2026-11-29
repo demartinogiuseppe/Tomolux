@@ -1,13 +1,13 @@
-"""Entry point of the standalone command line tool (medconv)."""
+"""Entry point of the standalone command line tool (tomolux)."""
 
 import multiprocessing
 import sys
 
 from bundled_ffmpeg import use_bundled_ffmpeg
 
-use_bundled_ffmpeg()  # before medconv imports imageio-ffmpeg
+use_bundled_ffmpeg()  # before tomolux imports imageio-ffmpeg
 
-from medconv.cli import main  # noqa: E402
+from tomolux.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()  # the isolated decoder worker runs this executable

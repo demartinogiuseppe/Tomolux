@@ -89,7 +89,7 @@ def write_secondary_capture(
     meta.MediaStorageSOPClassUID = UID(sop_class)
     meta.MediaStorageSOPInstanceUID = generate_uid()
     meta.TransferSyntaxUID = ExplicitVRLittleEndian
-    meta.ImplementationVersionName = f"MEDCONV_{__version__}"[:16]
+    meta.ImplementationVersionName = f"TOMOLUX_{__version__}"[:16]
     ds = Dataset()
     ds.file_meta = meta
     ds.SpecificCharacterSet = "ISO_IR 192"
@@ -107,7 +107,7 @@ def write_secondary_capture(
         ds.PatientName = "ANONYMOUS"
         ds.PatientID = "ANONYMOUS"
         ds.PatientIdentityRemoved = "YES"
-        ds.DeidentificationMethod = "medconv export"
+        ds.DeidentificationMethod = "Tomolux export"
         ds.StudyInstanceUID = generate_uid()
     for kw in (
         "PatientName",
@@ -127,13 +127,13 @@ def write_secondary_capture(
     ds.InstanceNumber = 1
     ds.Modality = series.modality or "OT"
     ds.ConversionType = "WSD"  # workstation
-    ds.SeriesDescription = ("medconv: " + description)[:64]
+    ds.SeriesDescription = ("Tomolux: " + description)[:64]
     ds.ImageType = ["DERIVED", "SECONDARY"]
-    ds.DerivationDescription = (f"medconv {__version__}: {description}")[:1024]
+    ds.DerivationDescription = (f"Tomolux {__version__}: {description}")[:1024]
     ds.BurnedInAnnotation = "YES" if burned_in else "NO"
     ds.ContentDate = now.strftime("%Y%m%d")
     ds.ContentTime = now.strftime("%H%M%S")
-    ds.SecondaryCaptureDeviceManufacturer = "medconv"
+    ds.SecondaryCaptureDeviceManufacturer = "Tomolux"
     ds.SecondaryCaptureDeviceSoftwareVersions = __version__
 
     color = frames.ndim == 4

@@ -4,7 +4,7 @@
     python tools/regression.py check  CORPUS --snapshots SNAPDIR   # compare after a change
 
 Every top-level file or folder in CORPUS is one entry (an exam). For each series found,
-the snapshot stores the metadata medconv derives (modality, kind, frames, shape, colour,
+the snapshot stores the metadata tomolux derives (modality, kind, frames, shape, colour,
 frame rate, spacing, window, masking status), exact hashes of the decoded values of the
 first, middle and last frame, and the 8-bit rendering of those frames (default window,
 burned-in text masked) as a small grayscale/RGB array. ``check`` reports any difference,
@@ -46,8 +46,8 @@ def _digest(arr: np.ndarray) -> str:
 
 def describe_entry(entry: Path) -> tuple[dict, dict[str, np.ndarray]]:
     """(metadata per series, renderings) for one exam."""
-    from medconv.loader import load
-    from medconv.render import render_frame, resolve_window
+    from tomolux.loader import load
+    from tomolux.render import render_frame, resolve_window
 
     t0 = time.perf_counter()
     with warnings.catch_warnings(record=True) as caught:

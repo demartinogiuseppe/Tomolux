@@ -11,17 +11,17 @@ pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from medconv.gui.app import MainWindow  # noqa: E402
-from medconv.gui.layouts import sync_index  # noqa: E402
-from medconv.loader import load  # noqa: E402
-from medconv.reformat import mpr_planes  # noqa: E402
+from tomolux.gui.app import MainWindow  # noqa: E402
+from tomolux.gui.layouts import sync_index  # noqa: E402
+from tomolux.loader import load  # noqa: E402
+from tomolux.reformat import mpr_planes  # noqa: E402
 
 from .test_large import _ct_stack  # noqa: E402
 
 
 @pytest.fixture
 def app(tmp_path, monkeypatch):
-    monkeypatch.setenv("MEDCONV_SETTINGS", str(tmp_path / "s.ini"))
+    monkeypatch.setenv("TOMOLUX_SETTINGS", str(tmp_path / "s.ini"))
     return QApplication.instance() or QApplication([])
 
 
@@ -98,7 +98,7 @@ def test_mpr_layout(app, two_cts, us_cine):
 
 
 def test_mpr_refused_for_non_volume(app, us_cine, monkeypatch):
-    from medconv.gui import app as gui_app
+    from tomolux.gui import app as gui_app
 
     shown = []
     monkeypatch.setattr(gui_app, "_message", lambda parent, icon, text: shown.append(text))

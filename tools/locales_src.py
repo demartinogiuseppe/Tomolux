@@ -1,4 +1,4 @@
-"""Source of the translation catalogues; run to regenerate src/medconv/locales/*.json.
+"""Source of the translation catalogues; run to regenerate src/tomolux/locales/*.json.
 
 Each entry: English source string -> (it, fr, de, es). Keep {placeholders} unchanged.
 """
@@ -204,7 +204,13 @@ T: dict[str, tuple[str, str, str, str]] = {
         "{n} archivo(s) exportado(s) a {path}",
     ),
     "Exporting…": ("Esportazione…", "Exportation…", "Export läuft…", "Exportando…"),
-    "About medconv": ("Informazioni su medconv", "À propos de medconv", "Über medconv", "Acerca de medconv"),
+    "About Tomolux": ("Informazioni su Tomolux", "À propos de Tomolux", "Über Tomolux", "Acerca de Tomolux"),
+    "medical image viewer and converter": (
+        "visualizzatore e convertitore di immagini mediche",
+        "visionneuse et convertisseur d'images médicales",
+        "Betrachter und Konverter für medizinische Bilder",
+        "visor y conversor de imágenes médicas",
+    ),
     "Viewer and converter for medical imaging files.": (
         "Visualizzatore e convertitore di immagini mediche.",
         "Visionneuse et convertisseur d'images médicales.",
@@ -414,17 +420,11 @@ T: dict[str, tuple[str, str, str, str]] = {
         "Fotogramas por segundo (del archivo si se conoce)",
     ),
     # ------------------------------------------------------------------ CLI
-    "Medical imaging viewer and converter.": (
-        "Visualizzatore e convertitore di immagini mediche.",
-        "Visionneuse et convertisseur d'images médicales.",
-        "Betrachter und Konverter für medizinische Bilder.",
-        "Visor y conversor de imágenes médicas.",
-    ),
-    "interface language (default: English, or MEDCONV_LANG)": (
-        "lingua dell'interfaccia (predefinita: inglese, o MEDCONV_LANG)",
-        "langue de l'interface (par défaut : anglais, ou MEDCONV_LANG)",
-        "Sprache der Oberfläche (Standard: Englisch, oder MEDCONV_LANG)",
-        "idioma de la interfaz (predeterminado: inglés, o MEDCONV_LANG)",
+    "interface language (default: English, or TOMOLUX_LANG)": (
+        "lingua dell'interfaccia (predefinita: inglese, o TOMOLUX_LANG)",
+        "langue de l'interface (par défaut : anglais, ou TOMOLUX_LANG)",
+        "Sprache der Oberfläche (Standard: Englisch, oder TOMOLUX_LANG)",
+        "idioma de la interfaz (predeterminado: inglés, o TOMOLUX_LANG)",
     ),
     "files or folders": ("file o cartelle", "fichiers ou dossiers", "Dateien oder Ordner", "archivos o carpetas"),
     "do not descend into subfolders": (
@@ -518,11 +518,11 @@ T: dict[str, tuple[str, str, str, str]] = {
         "übersprungene Dateien auflisten",
         "listar los archivos omitidos",
     ),
-    "open the desktop player (needs: pip install medconv[gui])": (
-        "apri il player desktop (richiede: pip install medconv[gui])",
-        "ouvrir le lecteur de bureau (nécessite : pip install medconv[gui])",
-        "Desktop-Player öffnen (benötigt: pip install medconv[gui])",
-        "abrir el reproductor de escritorio (requiere: pip install medconv[gui])",
+    "open the desktop player (needs: pip install tomolux[gui])": (
+        "apri il player desktop (richiede: pip install tomolux[gui])",
+        "ouvrir le lecteur de bureau (nécessite : pip install tomolux[gui])",
+        "Desktop-Player öffnen (benötigt: pip install tomolux[gui])",
+        "abrir el reproductor de escritorio (requiere: pip install tomolux[gui])",
     ),
     "files or folders to open": (
         "file o cartelle da aprire",
@@ -536,11 +536,11 @@ T: dict[str, tuple[str, str, str, str]] = {
         "anonymisierte DICOM-Kopien schreiben",
         "escribir copias DICOM anonimizadas",
     ),
-    "secret used to remap UIDs; reuse it to keep UIDs consistent across runs (default: random per run, or MEDCONV_SALT)": (
-        "segreto per rimappare gli UID; riusalo per mantenere gli UID coerenti tra esecuzioni (predefinito: casuale a ogni esecuzione, o MEDCONV_SALT)",
-        "secret utilisé pour remapper les UID ; réutilisez-le pour garder des UID cohérents entre exécutions (par défaut : aléatoire à chaque exécution, ou MEDCONV_SALT)",
-        "Geheimnis zum Umschlüsseln der UIDs; wiederverwenden, um UIDs über Läufe hinweg konsistent zu halten (Standard: zufällig pro Lauf, oder MEDCONV_SALT)",
-        "secreto para reasignar los UID; reutilícelo para mantener los UID coherentes entre ejecuciones (predeterminado: aleatorio en cada ejecución, o MEDCONV_SALT)",
+    "secret used to remap UIDs; reuse it to keep UIDs consistent across runs (default: random per run, or TOMOLUX_SALT)": (
+        "segreto per rimappare gli UID; riusalo per mantenere gli UID coerenti tra esecuzioni (predefinito: casuale a ogni esecuzione, o TOMOLUX_SALT)",
+        "secret utilisé pour remapper les UID ; réutilisez-le pour garder des UID cohérents entre exécutions (par défaut : aléatoire à chaque exécution, ou TOMOLUX_SALT)",
+        "Geheimnis zum Umschlüsseln der UIDs; wiederverwenden, um UIDs über Läufe hinweg konsistent zu halten (Standard: zufällig pro Lauf, oder TOMOLUX_SALT)",
+        "secreto para reasignar los UID; reutilícelo para mantener los UID coherentes entre ejecuciones (predeterminado: aleatorio en cada ejecución, o TOMOLUX_SALT)",
     ),
     "do not remove burned-in text from ultrasound pixel data": (
         "non rimuovere il testo impresso dai pixel delle ecografie",
@@ -638,11 +638,11 @@ T: dict[str, tuple[str, str, str, str]] = {
         "übersprungen (nicht unterstützt): {path}",
         "omitido (no compatible): {path}",
     ),
-    "the player needs PySide6: pip install 'medconv[gui]' ({error})": (
-        "il player richiede PySide6: pip install 'medconv[gui]' ({error})",
-        "le lecteur nécessite PySide6 : pip install 'medconv[gui]' ({error})",
-        "der Player benötigt PySide6: pip install 'medconv[gui]' ({error})",
-        "el reproductor necesita PySide6: pip install 'medconv[gui]' ({error})",
+    "the player needs PySide6: pip install 'tomolux[gui]' ({error})": (
+        "il player richiede PySide6: pip install 'tomolux[gui]' ({error})",
+        "le lecteur nécessite PySide6 : pip install 'tomolux[gui]' ({error})",
+        "der Player benötigt PySide6: pip install 'tomolux[gui]' ({error})",
+        "el reproductor necesita PySide6: pip install 'tomolux[gui]' ({error})",
     ),
     "no DICOM files found": (
         "nessun file DICOM trovato",
@@ -1167,11 +1167,11 @@ T: dict[str, tuple[str, str, str, str]] = {
         "Exportprofile auflisten, anzeigen, speichern oder löschen",
         "listar, mostrar, guardar o eliminar perfiles de exportación",
     ),
-    "start from this export profile ('medconv profiles list')": (
-        "parti da questo profilo di export ('medconv profiles list')",
-        "partir de ce profil d'export ('medconv profiles list')",
-        "von diesem Exportprofil ausgehen ('medconv profiles list')",
-        "partir de este perfil de exportación ('medconv profiles list')",
+    "start from this export profile ('tomolux profiles list')": (
+        "parti da questo profilo di export ('tomolux profiles list')",
+        "partir de ce profil d'export ('tomolux profiles list')",
+        "von diesem Exportprofil ausgehen ('tomolux profiles list')",
+        "partir de este perfil de exportación ('tomolux profiles list')",
     ),
     "convert new exams arriving in a folder, automatically": (
         "converti automaticamente i nuovi esami che arrivano in una cartella",
@@ -1223,11 +1223,11 @@ T: dict[str, tuple[str, str, str, str]] = {
         "{n} archivo(s) nuevo(s): convirtiendo {m} serie(s)",
     ),
     # ------------------------------------------------------------------ export messages
-    "medconv is not a medical device and must not be used for diagnosis, treatment or any other clinical decision. Displayed and exported images may be altered (windowed, resampled, compressed): always keep the original files.": (
-        "medconv non è un dispositivo medico e non deve essere usato per diagnosi, terapie o altre decisioni cliniche. Le immagini mostrate ed esportate possono essere alterate (finestrate, ricampionate, compresse): conserva sempre i file originali.",
-        "medconv n'est pas un dispositif médical et ne doit pas être utilisé pour un diagnostic, un traitement ou toute autre décision clinique. Les images affichées et exportées peuvent être modifiées (fenêtrées, rééchantillonnées, compressées) : conservez toujours les fichiers originaux.",
-        "medconv ist kein Medizinprodukt und darf nicht für Diagnosen, Behandlungen oder andere klinische Entscheidungen verwendet werden. Angezeigte und exportierte Bilder können verändert sein (gefenstert, neu abgetastet, komprimiert): Bewahren Sie immer die Originaldateien auf.",
-        "medconv no es un dispositivo médico y no debe usarse para diagnóstico, tratamiento ni ninguna otra decisión clínica. Las imágenes mostradas y exportadas pueden estar alteradas (con ventana, remuestreadas, comprimidas): conserve siempre los archivos originales.",
+    "Tomolux is not a medical device and must not be used for diagnosis, treatment or any other clinical decision. Displayed and exported images may be altered (windowed, resampled, compressed): always keep the original files.": (
+        "Tomolux non è un dispositivo medico e non deve essere usato per diagnosi, terapie o altre decisioni cliniche. Le immagini mostrate ed esportate possono essere alterate (finestrate, ricampionate, compresse): conserva sempre i file originali.",
+        "Tomolux n'est pas un dispositif médical et ne doit pas être utilisé pour un diagnostic, un traitement ou toute autre décision clinique. Les images affichées et exportées peuvent être modifiées (fenêtrées, rééchantillonnées, compressées) : conservez toujours les fichiers originaux.",
+        "Tomolux ist kein Medizinprodukt und darf nicht für Diagnosen, Behandlungen oder andere klinische Entscheidungen verwendet werden. Angezeigte und exportierte Bilder können verändert sein (gefenstert, neu abgetastet, komprimiert): Bewahren Sie immer die Originaldateien auf.",
+        "Tomolux no es un dispositivo médico y no debe usarse para diagnóstico, tratamiento ni ninguna otra decisión clínica. Las imágenes mostradas y exportadas pueden estar alteradas (con ventana, remuestreadas, comprimidas): conserve siempre los archivos originales.",
     ),
     "The software is provided \u201cas is\u201d, without warranty of any kind, and may contain bugs. To the extent permitted by law, the authors accept no liability for any damage or loss arising from its use, from improper use, or from errors in the software or its output.": (
         "Il software è fornito \u201ccosì com'è\u201d, senza garanzie di alcun tipo, e può contenere errori. Nei limiti consentiti dalla legge, gli autori non si assumono alcuna responsabilità per danni o perdite derivanti dal suo uso, da usi impropri o da errori del software o dei suoi risultati.",
@@ -1250,11 +1250,11 @@ T: dict[str, tuple[str, str, str, str]] = {
     "Terms of use": ("Condizioni d'uso", "Conditions d'utilisation", "Nutzungsbedingungen", "Condiciones de uso"),
     "I accept": ("Accetto", "J'accepte", "Ich stimme zu", "Acepto"),
     "Quit": ("Esci", "Quitter", "Beenden", "Salir"),
-    "Not a medical device, not for diagnostic use. Provided as is, without warranty: see 'medconv terms'.": (
-        "Non è un dispositivo medico, non per uso diagnostico. Fornito così com'è, senza garanzie: vedi 'medconv terms'.",
-        "Pas un dispositif médical, pas pour un usage diagnostique. Fourni tel quel, sans garantie : voir 'medconv terms'.",
-        "Kein Medizinprodukt, nicht für diagnostische Zwecke. Ohne Gewährleistung bereitgestellt: siehe 'medconv terms'.",
-        "No es un dispositivo médico, no apto para uso diagnóstico. Se proporciona tal cual, sin garantía: vea 'medconv terms'.",
+    "Not a medical device, not for diagnostic use. Provided as is, without warranty: see 'tomolux terms'.": (
+        "Non è un dispositivo medico, non per uso diagnostico. Fornito così com'è, senza garanzie: vedi 'tomolux terms'.",
+        "Pas un dispositif médical, pas pour un usage diagnostique. Fourni tel quel, sans garantie : voir 'tomolux terms'.",
+        "Kein Medizinprodukt, nicht für diagnostische Zwecke. Ohne Gewährleistung bereitgestellt: siehe 'tomolux terms'.",
+        "No es un dispositivo médico, no apto para uso diagnóstico. Se proporciona tal cual, sin garantía: vea 'tomolux terms'.",
     ),
     "show the terms of use (not a medical device, no warranty)": (
         "mostra le condizioni d'uso (non è un dispositivo medico, nessuna garanzia)",
@@ -1377,7 +1377,7 @@ T: dict[str, tuple[str, str, str, str]] = {
 CODES = ("it", "fr", "de", "es")
 
 if __name__ == "__main__":
-    out = Path(__file__).resolve().parents[1] / "src" / "medconv" / "locales"
+    out = Path(__file__).resolve().parents[1] / "src" / "tomolux" / "locales"
     out.mkdir(parents=True, exist_ok=True)
     for i, code in enumerate(CODES):
         data = {k: v[i] for k, v in sorted(T.items())}

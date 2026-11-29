@@ -1,6 +1,6 @@
 """Licence texts and versions of everything that goes into the standalone apps.
 
-Used by medconv.spec:
+Used by tomolux.spec:
 - ``collect(root, build)`` before the analysis: Python packages, Python itself, Qt,
   third-party texts fetched by fetch_third_party.py, and the bundled ffmpeg;
 - ``prune_linux(binaries)`` after it: drops Qt plugins the apps do not use, and the
@@ -8,7 +8,7 @@ Used by medconv.spec:
 - ``system_library_notices(binaries, build)``: the copyright files of the Linux system
   libraries that remain in the bundle.
 
-Release builds set MEDCONV_RELEASE_BUILD=1: then every expected piece must be present.
+Release builds set TOMOLUX_RELEASE_BUILD=1: then every expected piece must be present.
 """
 
 from __future__ import annotations
@@ -22,11 +22,11 @@ from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 
 LICENSE_NAMES = re.compile(r"(LICEN[CS]E|COPYING|NOTICE|AUTHORS)", re.IGNORECASE)
-# what the apps are built from: medconv with its "gui" extra, plus the packaging-time
+# what the apps are built from: tomolux with its "gui" extra, plus the packaging-time
 # helpers that PyInstaller embeds (its bootloader is GPL-2.0 with an exception that
 # allows any licence for the result; no obligation, listed for completeness)
-ROOTS = ("medconv", "PySide6-Essentials")
-RELEASE = os.environ.get("MEDCONV_RELEASE_BUILD") == "1"
+ROOTS = ("tomolux", "PySide6-Essentials")
+RELEASE = os.environ.get("TOMOLUX_RELEASE_BUILD") == "1"
 
 
 def _missing(what: str) -> None:
@@ -52,7 +52,7 @@ def _requirements(name: str, extras: set[str]) -> list[tuple[str, set[str]]]:
 def shipped_distributions() -> list:
     """Installed distributions the apps are made of (dependency closure of ROOTS)."""
     seen: dict[str, object] = {}
-    todo = [(name, {"gui"} if name == "medconv" else set()) for name in ROOTS]
+    todo = [(name, {"gui"} if name == "tomolux" else set()) for name in ROOTS]
     while todo:
         name, extras = todo.pop()
         key = name.lower().replace("_", "-")
@@ -104,7 +104,7 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(src, dst)
                     copied += 1
-        if not copied and name not in ("PySide6_Essentials", "shiboken6", "medconv", "pyjpegls"):
+        if not copied and name not in ("PySide6_Essentials", "shiboken6", "tomolux", "pyjpegls"):
             print(f"note: {name} ships no licence file in its wheel")
     try:
         from PySide6.QtCore import qVersion
@@ -122,13 +122,13 @@ def collect(root: Path, build: Path) -> list[tuple[str, str]]:
         _missing("packaging/third_party (run packaging/fetch_third_party.py)")
 
     # the ffmpeg program: our own build (packaging/ffmpeg) for releases
-    ffdir = os.environ.get("MEDCONV_FFMPEG_DIR")
+    ffdir = os.environ.get("TOMOLUX_FFMPEG_DIR")
     ffpath = root / ffdir if ffdir else None  # relative to the repository (absolute paths stay as they are)
     if ffpath and (ffpath / "licenses" / "ffmpeg").is_dir():
         shutil.copytree(ffpath / "licenses" / "ffmpeg", out / "ffmpeg", dirs_exist_ok=True)
         versions.append("ffmpeg: see ffmpeg/build-info.txt (GPL-2.0-or-later)")
     else:
-        _missing("the ffmpeg built from source (MEDCONV_FFMPEG_DIR)")
+        _missing("the ffmpeg built from source (TOMOLUX_FFMPEG_DIR)")
 
     (out / "VERSIONS.txt").write_text("\n".join(versions) + "\n", encoding="utf-8")
 

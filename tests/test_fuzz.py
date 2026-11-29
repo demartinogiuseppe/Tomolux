@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from medconv import decoders
-from medconv.loader import load
+from tomolux import decoders
+from tomolux.loader import load
 
 ROOT = Path(__file__).resolve().parents[1]
 FUZZ_DATA = Path(__file__).parent / "data" / "fuzz"
@@ -51,7 +51,7 @@ def test_isolated_gdcm_matches_in_process(tmp_path):
 def test_inputs_that_aborted_gdcm_are_rejected_cleanly(name, tmp_path):
     """These files (found by tools/fuzz.py) used to kill the process inside GDCM."""
     code = (
-        "import sys; from pathlib import Path; from medconv.loader import load\n"
+        "import sys; from pathlib import Path; from tomolux.loader import load\n"
         "series, _ = load([Path(sys.argv[1])])\n"
         "print('series', len(series))\n"
     )
@@ -68,7 +68,7 @@ def test_rejected_file_reports_an_error():
 
 
 def test_short_fuzz_run(tmp_path):
-    cases = int(os.environ.get("MEDCONV_FUZZ_CASES", "150"))
+    cases = int(os.environ.get("TOMOLUX_FUZZ_CASES", "150"))
     proc = subprocess.run(
         [
             sys.executable,

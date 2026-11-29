@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "medconv"
+name = "tomolux"
 version = "0.3.0"
 description = "Medical imaging viewer and converter: DICOM (and more) to PNG/JPEG/MP4/GIF"
 readme = "README.md"
@@ -30,16 +30,16 @@ gui = ["PySide6-Essentials>=6.6,!=6.12.0"]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pip-audit>=2.7", "pyyaml>=6"]
 
 [project.scripts]
-medconv = "medconv.cli:main"
+tomolux = "tomolux.cli:main"
 
 [project.gui-scripts]
-medconv-view = "medconv.gui.app:main"
+tomolux-view = "tomolux.gui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-medconv = ["locales/*.json"]
+tomolux = ["locales/*.json"]
 
 [tool.ruff]
 line-length = 120
@@ -58,7 +58,7 @@ python_version = "3.10"
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_unused_ignores = true
-files = ["src/medconv"]
+files = ["src/tomolux"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

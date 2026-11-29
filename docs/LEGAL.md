@@ -7,11 +7,11 @@ or professional use on your own computer.*
 **Terms of use:** [DISCLAIMER.md](../DISCLAIMER.md) ([italiano](DISCLAIMER.it.md)): not a
 medical device, provided "as is" without warranty, no liability for improper use or bugs to
 the extent permitted by law. The player asks every user to accept them at first start;
-`medconv terms` prints them.
+`tomolux terms` prints them.
 
 ## 1. Intended purpose: not a medical device
 
-medconv is a **viewer and format converter**. Its stated intended purpose is viewing,
+Tomolux is a **viewer and format converter**. Its stated intended purpose is viewing,
 teaching, archiving copies and sharing images. It is **not** for diagnosis, monitoring,
 treatment decisions or any other medical purpose.
 
@@ -28,7 +28,7 @@ treatment decisions or any other medical purpose.
 - What the code does to stay on the safe side:
   - the window title, status bar and About box say "Not a medical device — not for diagnostic use";
   - the player shows the terms of use at first start and cannot be used without accepting them;
-  - the command line states them in `--help`, `--version` and `medconv terms`;
+  - the command line states them in `--help`, `--version` and `tomolux terms`;
   - exported PDF contact sheets carry a "not a medical device" footer;
   - the README states the same intended purpose;
   - no measurement, annotation, CAD or AI features (these push software towards
@@ -58,7 +58,7 @@ Medical images are **health data**, a special category under GDPR Art. 9.
   the anonymized files.
 
 ### Anonymous vs pseudonymous
-- `medconv anonymize` removes or blanks names, IDs, dates, institution data and private
+- `tomolux anonymize` removes or blanks names, IDs, dates, institution data and private
   tags, and remaps UIDs with a salted hash. That is **pseudonymisation**: whoever holds the
   salt and the originals can re-link the data. Under GDPR (Recital 26) pseudonymised data
   is still personal data.
@@ -67,13 +67,13 @@ Medical images are **health data**, a special category under GDPR Art. 9.
     screenshots, scanned films and endoscopy overlays;
   - faces: a head CT/MR can be 3D-reconstructed into a recognisable face;
   - rare anatomy, implants or the context of the case.
-- For **ultrasound**, medconv blacks out everything outside the image regions recorded by
+- For **ultrasound**, Tomolux blacks out everything outside the image regions recorded by
   the scanner (Ultrasound Regions). This is on by default in exports, in the player and in
-  `medconv anonymize`. It removes the usual header and footer text (name, date, hospital),
+  `tomolux anonymize`. It removes the usual header and footer text (name, date, hospital),
   but not text drawn inside the image area, and it never guesses when the regions are
   missing or stale.
 - For everything else (screenshots, scanned films, endoscopy, ultrasound without usable
-  regions) medconv flags likely burned-in text but does not remove it. Check exported
+  regions) Tomolux flags likely burned-in text but does not remove it. Check exported
   frames by eye before sharing.
 - Free-text DICOM fields kept by `anonymize` (series/study/protocol description) are
   occasionally misused for names. Inspect them before sharing anonymised DICOM.
@@ -91,7 +91,7 @@ Medical images are **health data**, a special category under GDPR Art. 9.
     its geometry and the note "not for diagnostic use"; the patient fields of the formats
     (e.g. Analyze `db_name`, NIfTI `aux_file`) are left empty; ECAT input headers are read
     for technical fields only;
-  - the player and `medconv info` show technical metadata only (no patient, physician,
+  - the player and `tomolux info` show technical metadata only (no patient, physician,
     institution or date fields).
 - **Minimal persistent state.** The player stores three preferences only: language,
   anonymization and "show burned-in text". There is no recent-file list and no paths, so
@@ -104,7 +104,7 @@ Medical images are **health data**, a special category under GDPR Art. 9.
 ## 4. Licences
 
 See `THIRD_PARTY_NOTICES.md`. In short:
-- medconv is MIT; the other libraries inside the app are under permissive licences,
+- Tomolux is MIT; the other libraries inside the app are under permissive licences,
   except Qt/PySide6 (LGPL-3.0, kept as replaceable shared libraries);
 - the bundled ffmpeg is a separate program built from source with x264/x265
   (GPL-2.0-or-later);
@@ -118,12 +118,12 @@ dcm2niix (BSD) was run only as an independent check of the results.
 
 None of this restricts personal use. It matters only when you redistribute a packaged build.
 
-**Patents.** H.264 and HEVC are covered by patent pools; medconv includes no patent
+**Patents.** H.264 and HEVC are covered by patent pools; Tomolux includes no patent
 licence. This is the usual situation of free, non-commercial video software; commercial
 redistributors should check whether they need licences.
 
 **Trademarks.** DICOM® is the registered trademark of NEMA for its standards publications
-relating to digital communications of medical information. medconv is not affiliated with
+relating to digital communications of medical information. Tomolux is not affiliated with
 or endorsed by NEMA.
 
 ## 5. Other EU rules checked
@@ -132,4 +132,4 @@ or endorsed by NEMA.
   on the market and health-data access services. A personal tool is out of scope; a product
   sold to hospitals would need a fresh assessment, as medical imaging is in the second
   priority group of data categories.
-- **AI Act**: medconv contains no AI system.
+- **AI Act**: Tomolux contains no AI system.

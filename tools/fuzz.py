@@ -1,4 +1,4 @@
-"""Mutation fuzzing of medconv's file readers.
+"""Mutation fuzzing of tomolux's file readers.
 
     python tools/fuzz.py --minutes 5            # fuzz for 5 minutes
     python tools/fuzz.py --cases 300 --seed 1   # a fixed number of cases (reproducible)
@@ -31,7 +31,7 @@ SPECIAL = [0x00, 0xFF, 0x7F, 0x80, 0x01, 0xFE]
 
 
 def make_corpus(folder: Path) -> list[Path]:
-    """Small valid files of every format medconv reads (synthetic data only)."""
+    """Small valid files of every format tomolux reads (synthetic data only)."""
     import nibabel as nib
     import numpy as np
     import SimpleITK as sitk
@@ -169,9 +169,9 @@ def run_case(path: Path, outdir: Path) -> None:
     """Load, render and export one file; Python exceptions are acceptable outcomes."""
     import warnings
 
-    from medconv.export import export_series
-    from medconv.loader import load
-    from medconv.render import render_frame
+    from tomolux.export import export_series
+    from tomolux.loader import load
+    from tomolux.render import render_frame
 
     warnings.simplefilter("ignore")
     try:
@@ -227,7 +227,7 @@ def build_case(case: Path, seed: Path, corpus: Path, data: bytes) -> None:
 
 
 def run_batch(cases: Path, timeout: float) -> tuple[int, str]:
-    env = {**os.environ, "MEDCONV_MAX_MEMORY_MB": "512", "QT_QPA_PLATFORM": "offscreen"}
+    env = {**os.environ, "TOMOLUX_MAX_MEMORY_MB": "512", "QT_QPA_PLATFORM": "offscreen"}
     try:
         proc = subprocess.run(
             [sys.executable, __file__, "--worker", str(cases)], capture_output=True, text=True, timeout=timeout, env=env
@@ -250,7 +250,7 @@ def main() -> int:
     if args.worker:
         return worker(args.worker)
 
-    tmp = Path(tempfile.mkdtemp(prefix="medconv_fuzz_"))
+    tmp = Path(tempfile.mkdtemp(prefix="tomolux_fuzz_"))
     corpus_dir = tmp / "corpus"
     seeds = make_corpus(corpus_dir)
     rnd = random.Random(args.seed if args.seed is not None else time.time_ns())

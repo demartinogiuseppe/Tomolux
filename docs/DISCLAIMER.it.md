@@ -2,12 +2,12 @@
 
 *English: [DISCLAIMER.md](../DISCLAIMER.md). In caso di differenze prevale il testo inglese.*
 
-Installando o usando medconv accetti queste condizioni. Se non le accetti, non usare il
+Installando o usando Tomolux accetti queste condizioni. Se non le accetti, non usare il
 software.
 
 ## 1. Non è un dispositivo medico
 
-medconv **non è un dispositivo medico** ai sensi del Regolamento (UE) 2017/745 (MDR), né di
+Tomolux **non è un dispositivo medico** ai sensi del Regolamento (UE) 2017/745 (MDR), né di
 altre normative sui dispositivi medici. Non è stato certificato, autorizzato o approvato da
 alcuna autorità.
 
@@ -23,7 +23,7 @@ Conserva e fai sempre riferimento ai file originali.
 
 ## 2. Fornito "così com'è", senza garanzie
 
-medconv è software libero e gratuito, fornito **"così com'è" e "come disponibile", senza
+Tomolux è software libero e gratuito, fornito **"così com'è" e "come disponibile", senza
 garanzie di alcun tipo**, esplicite o implicite, incluse a titolo di esempio quelle di
 commerciabilità, idoneità a uno scopo particolare, accuratezza, completezza, disponibilità e
 non violazione di diritti altrui. Il software può contenere **errori (bug)**: i risultati
@@ -63,8 +63,8 @@ Sei l'unico responsabile:
 
 ## 5. Altro
 
-- medconv non fornisce consulenza medica, legale o professionale.
-- Il codice di medconv è rilasciato con licenza MIT (`LICENSE`); i componenti di terze parti
+- Tomolux non fornisce consulenza medica, legale o professionale.
+- Il codice di Tomolux è rilasciato con licenza MIT (`LICENSE`); i componenti di terze parti
   mantengono le proprie licenze (`THIRD_PARTY_NOTICES.md`), che a loro volta escludono
   garanzie e responsabilità.
 - Queste condizioni possono essere aggiornate con nuove versioni del software.

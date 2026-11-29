@@ -8,12 +8,12 @@ import pydicom
 import pytest
 from PIL import Image
 
-from medconv.annotate import annotate, direction_letters, nice_length, orientation_labels
-from medconv.cli import main
-from medconv.export import export_series, plan_export
-from medconv.loader import load
-from medconv.reformat import reformat
-from medconv.sheets import sheet_indices
+from tomolux.annotate import annotate, direction_letters, nice_length, orientation_labels
+from tomolux.cli import main
+from tomolux.export import export_series, plan_export
+from tomolux.loader import load
+from tomolux.reformat import reformat
+from tomolux.sheets import sheet_indices
 
 from .conftest import PATIENT_NAME
 

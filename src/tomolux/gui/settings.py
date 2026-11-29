@@ -33,10 +33,15 @@ class Settings:
 
 
 def _store() -> QSettings:
-    path = os.environ.get("MEDCONV_SETTINGS")  # tests and portable installs
+    path = os.environ.get("TOMOLUX_SETTINGS")  # tests and portable installs
     if path:
         return QSettings(path, QSettings.Format.IniFormat)
-    return QSettings("medconv", "medconv")
+    store = QSettings("tomolux", "tomolux")
+    if not store.allKeys():  # first start after the rename from medconv (0.2.x): keep the preferences
+        old = QSettings("medconv", "medconv")
+        for key in old.allKeys():
+            store.setValue(key, old.value(key))
+    return store
 
 
 def _bool(value, default: bool) -> bool:
@@ -71,7 +76,7 @@ _qt_translators: list[QTranslator] = []
 
 
 def apply_language(code: str) -> str:
-    """Switch medconv's strings and Qt's own dialogs (buttons, file dialogs) to ``code``."""
+    """Switch tomolux's strings and Qt's own dialogs (buttons, file dialogs) to ``code``."""
     code = set_language(code)
     app = QApplication.instance()
     if app is not None:

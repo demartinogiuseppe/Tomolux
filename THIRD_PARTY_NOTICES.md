@@ -1,6 +1,6 @@
 # Third-party components
 
-medconv's own code is MIT-licensed (see `LICENSE`). The source repository does not
+Tomolux's own code is MIT-licensed (see `LICENSE`). The source repository does not
 vendor third-party code: the packages below are installed from PyPI as dependencies,
 each under its own licence. The standalone apps contain them, and their exact versions
 are pinned in `packaging/constraints.txt`.
@@ -22,7 +22,7 @@ are pinned in `packaging/constraints.txt`.
 | Python | PSF-2.0 | runtime |
 | Linux only: X11/XCB, fontconfig, FreeType, libpng, zlib, libstdc++ and a few more system libraries | MIT, BSD, zlib, FreeType, GPL-3.0 with GCC Runtime Library Exception, ... | runtime |
 
-When medconv is installed from source, `pip install -e .` uses imageio-ffmpeg's own
+When Tomolux is installed from source, `pip install -e .` uses imageio-ffmpeg's own
 ffmpeg download (a GPL-3.0 build) instead of the one above.
 
 ## The standalone apps
@@ -34,14 +34,14 @@ ffmpeg download (a GPL-3.0 build) instead of the one above.
   the ffmpeg build information; on Linux, the copyright files of the system libraries
   included (`system/`); and `VERSIONS.txt` with every version.
 - **Licence of the bundle.** No GPL code runs inside the app's own process: the apps are
-  medconv (MIT) with permissively licensed libraries and Qt under the LGPL. ffmpeg is a
+  Tomolux (MIT) with permissively licensed libraries and Qt under the LGPL. ffmpeg is a
   separate program that the app starts, distributed alongside it under the GPL.
 - **Corresponding source.** Every release that contains apps also has, as attached files:
   - `ffmpeg-sources.tar.gz`: the exact ffmpeg, x264 and x265 sources built, with the
     build script and options;
   - `qt*-everywhere-src-*.tar.xz` and `pyside-setup-everywhere-src-*.tar.xz`: the Qt
     modules and the Qt for Python (PySide6/Shiboken6) sources of the version used;
-  - medconv's own source (GitHub's source archive of the release tag).
+  - Tomolux's own source (GitHub's source archive of the release tag).
 - **LGPL.** Qt and PySide6 stay separate shared libraries in the app folder, so they can
   be replaced with compatible builds.
 - **Linux.** Common LGPL system libraries (GLib, D-Bus, systemd, libgcrypt, ...) are not
@@ -49,7 +49,7 @@ ffmpeg download (a GPL-3.0 build) instead of the one above.
 
 ## Patents
 
-H.264 and HEVC (H.265) are covered by patents managed by patent pools. medconv is
+H.264 and HEVC (H.265) are covered by patents managed by patent pools. Tomolux is
 free, non-commercial software and does not include patent licences. Anyone who
 redistributes it commercially, or builds products on it, should check whether they need
 them. MPEG-2 patents have expired.
@@ -58,5 +58,5 @@ them. MPEG-2 patents have expired.
 
 DICOM® is the registered trademark of the National Electrical Manufacturers Association
 (NEMA) for its standards publications relating to digital communications of medical
-information. medconv is not affiliated with or endorsed by NEMA. Other names are
+information. Tomolux is not affiliated with or endorsed by NEMA. Other names are
 trademarks of their owners and are used only to describe compatibility.

@@ -159,7 +159,7 @@ def _shift_date(value: str, days: int) -> str:
 
 def anonymize_dataset(
     ds: Dataset,
-    salt: str = "medconv",
+    salt: str = "tomolux",
     patient_label: str | None = None,
     options: AnonymizeOptions | None = None,
 ) -> Dataset:
@@ -202,7 +202,7 @@ def anonymize_dataset(
     ds.PatientName = label
     ds.PatientID = label
     ds.PatientIdentityRemoved = "YES"
-    ds.DeidentificationMethod = ("medconv: " + opts.describe())[:64]
+    ds.DeidentificationMethod = ("Tomolux: " + opts.describe())[:64]
     if opts.dates == "shift":
         ds.LongitudinalTemporalInformationModified = "MODIFIED"
     elif opts.dates == "remove":
@@ -283,7 +283,7 @@ def apply_pixel_mask(ds: Dataset, mask: np.ndarray) -> None:
 def anonymize_file(
     src: Path,
     dst: Path,
-    salt: str = "medconv",
+    salt: str = "tomolux",
     mask_pixels: bool = True,
     extra_masks: list[Region] | None = None,
     options: AnonymizeOptions | None = None,
@@ -320,7 +320,7 @@ def anonymize_file(
     if notes:
         opts = options or AnonymizeOptions()
         # LO is limited to 64 characters: the pixel operations first, then the options
-        ds.DeidentificationMethod = ("medconv: " + "; ".join([*notes, opts.describe()]))[:64]
+        ds.DeidentificationMethod = ("Tomolux: " + "; ".join([*notes, opts.describe()]))[:64]
     dst.parent.mkdir(parents=True, exist_ok=True)
     ds.save_as(dst, enforce_file_format=True)
     return status
@@ -355,7 +355,7 @@ def anonymize_files(
     """Anonymize ``files`` into ``outdir`` (IM00001.dcm, ...) and write a PHI-free CSV log.
 
     With ``deface_volumes``, axial CT/MR head volumes among the inputs are defaced
-    (experimental, see :mod:`medconv.deface`).
+    (experimental, see :mod:`tomolux.deface`).
     """
     opts = options or AnonymizeOptions()
     pixel_masks: dict[Path, np.ndarray] = {}
@@ -418,7 +418,7 @@ def _write_log(path: Path, results: list[FileResult], opts: AnonymizeOptions, no
     from . import __version__
 
     with open(path, "w", newline="", encoding="utf-8") as fh:
-        fh.write(f"# medconv {__version__} anonymization log, {dt.datetime.now():%Y-%m-%d %H:%M}\n")
+        fh.write(f"# Tomolux {__version__} anonymization log, {dt.datetime.now():%Y-%m-%d %H:%M}\n")
         fh.write(f"# options: {opts.describe()}; pseudonyms {'on' if opts.pseudonym else 'off'}\n")
         for note in notes:
             fh.write(f"# not defaced: {note}\n")

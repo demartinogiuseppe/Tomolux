@@ -2,7 +2,7 @@
 
 New files are processed once they have stopped changing for ``settle`` seconds (so an
 exam still being copied is not converted half-way). Processed files are remembered in
-``<output>/.medconv_watch.json`` by a hash of their relative path, size and timestamp:
+``<output>/.tomolux_watch.json`` by a hash of their relative path, size and timestamp:
 no paths are written in clear (folder names often contain patient names).
 """
 
@@ -20,7 +20,7 @@ from .loader import collect_files, load
 from .pipeline import Report, convert_series
 from .profiles import ExportOptions
 
-STATE_NAME = ".medconv_watch.json"
+STATE_NAME = ".tomolux_watch.json"
 
 
 def _key(root: Path, path: Path, stat) -> str:
@@ -59,7 +59,7 @@ def scan_once(
     out_resolved = outdir.resolve()
     current: dict[Path, tuple[int, int]] = {}
     for f in collect_files([indir]):
-        if f.resolve().is_relative_to(out_resolved) or f.name == STATE_NAME:
+        if f.resolve().is_relative_to(out_resolved) or f.name in (STATE_NAME, ".medconv_watch.json"):
             continue  # never re-read our own output
         try:
             st = f.stat()
@@ -104,7 +104,8 @@ def watch(
 ) -> None:
     outdir.mkdir(parents=True, exist_ok=True)
     state_path = outdir / STATE_NAME
-    state = WatchState.load(state_path)
+    legacy = outdir / ".medconv_watch.json"  # written before the rename (0.2.x)
+    state = WatchState.load(legacy if legacy.is_file() and not state_path.exists() else state_path)
     if once:  # process what is there now, without waiting for files to settle
         scan_once(indir, outdir, opts, state, report, settle=0.0)
         state.save(state_path)

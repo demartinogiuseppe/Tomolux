@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from medconv.cli import main
-from medconv.export import export_series, plan_export
-from medconv.loader import load
-from medconv.video import read_gray16
+from tomolux.cli import main
+from tomolux.export import export_series, plan_export
+from tomolux.loader import load
+from tomolux.video import read_gray16
 
 
 def _sidecar(paths):
@@ -165,7 +165,7 @@ def test_eight_bit_formats_are_written_at_depth_8(ct_series):
 
 @pytest.mark.parametrize("w,h", [(48, 32), (128, 8), (1, 1), (33, 17), (500, 3)])
 def test_hevc_odd_sizes_do_not_crash(tmp_path, w, h):
-    from medconv.video import VideoWriter
+    from tomolux.video import VideoWriter
 
     vw = VideoWriter(tmp_path / "v.mp4", w, h, 10, "h265", sixteen_bit=True)
     for v in (0, 30000, 65535):

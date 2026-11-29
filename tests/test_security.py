@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 from pydicom.uid import CTImageStorage
 
-from medconv.cli import main
-from medconv.export import export_series
-from medconv.loader import load
-from medconv.security import UnsafeReference, contained_file, output_path, printable, safe_name
-from medconv.video import ffmpeg_exe
+from tomolux.cli import main
+from tomolux.export import export_series
+from tomolux.loader import load
+from tomolux.security import UnsafeReference, contained_file, output_path, printable, safe_name
+from tomolux.video import ffmpeg_exe
 
 from .conftest import base_dataset
 
@@ -150,14 +150,14 @@ def test_ffmpeg_refuses_playlists_and_concat_disguised_as_video(tmp_path, secret
 
 
 def test_memory_limit(monkeypatch, us_cine):
-    monkeypatch.setenv("MEDCONV_MAX_MEMORY_MB", "64")
+    monkeypatch.setenv("TOMOLUX_MAX_MEMORY_MB", "64")
     big = base_dataset(CTImageStorage, "CT")
     big.Rows = big.Columns = 65535
     big.NumberOfFrames = 1000
     big.SamplesPerPixel, big.BitsAllocated, big.BitsStored, big.HighBit = 1, 16, 16, 15
     big.PixelRepresentation, big.PhotometricInterpretation = 0, "MONOCHROME2"
     big.PixelData = b"\0" * 16
-    from medconv.dicom import decode_dataset
+    from tomolux.dicom import decode_dataset
 
     with pytest.raises(MemoryError):
         decode_dataset(big)
@@ -176,7 +176,7 @@ def test_jpeg_header_is_checked_before_decoding(tmp_path):
     from pydicom.encaps import encapsulate
     from pydicom.uid import CTImageStorage, JPEGLosslessSV1
 
-    from medconv.decoders import _libjpeg_turbo, jpeg_frame_size
+    from tomolux.decoders import _libjpeg_turbo, jpeg_frame_size
 
     from .conftest import base_dataset
 

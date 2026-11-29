@@ -1,11 +1,20 @@
 # Changelog
 
-All notable changes to medconv. The format follows [Keep a Changelog](https://keepachangelog.com/)
+All notable changes to Tomolux (named medconv up to 0.2.2). The format follows [Keep a Changelog](https://keepachangelog.com/)
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
 ## [0.3.0] - 2026-11-29
+
+### Changed
+- **New name: Tomolux — medical image viewer and converter** (formerly *medconv*), to keep
+  clear of the similarly named (X)MedCon/`medcon`. The commands are now `tomolux` and
+  `tomolux-view`, the Python package `tomolux`, environment variables start with
+  `TOMOLUX_` (e.g. `TOMOLUX_MAX_MEMORY_MB`), and the release archives are
+  `tomolux-<system>.zip/.tar.gz`. On first start the player keeps the preferences of
+  medconv 0.2.x (including the accepted terms); saved profiles and the watch-folder
+  memory (`.medconv_watch.json`) are taken over too.
 
 ### Added
 - **Volume files for research software**: formats `nii` (NIfTI-1, `.nii.gz`), `nrrd`,
@@ -172,9 +181,9 @@ First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and
   ffmpeg input whitelists, memory caps, terminal escapes).
 - `medconv selftest` / `medconv-view --self-test`.
 
-[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.2...v0.3.0
-[0.2.2]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.1...v0.2.2
-[0.2.1]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/demartinogiuseppe/MedConv/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/demartinogiuseppe/MedConv/releases/tag/v0.1.0
+[Unreleased]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.2.2...v0.3.0
+[0.2.2]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.2.1...v0.2.2
+[0.2.1]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/demartinogiuseppe/Tomolux/releases/tag/v0.1.0

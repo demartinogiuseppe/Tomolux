@@ -1,10 +1,10 @@
 """Export profiles: named sets of export options (built-in or saved by the user).
 
-User profiles are small JSON files in the medconv configuration folder:
-- Windows: ``%APPDATA%\\medconv\\profiles``
-- macOS: ``~/Library/Application Support/medconv/profiles``
-- Linux: ``$XDG_CONFIG_HOME/medconv/profiles`` (default ``~/.config/medconv/profiles``)
-``MEDCONV_CONFIG_DIR`` overrides the folder. Profiles never contain paths or patient data.
+User profiles are small JSON files in the tomolux configuration folder:
+- Windows: ``%APPDATA%\\tomolux\\profiles``
+- macOS: ``~/Library/Application Support/tomolux/profiles``
+- Linux: ``$XDG_CONFIG_HOME/tomolux/profiles`` (default ``~/.config/tomolux/profiles``)
+``TOMOLUX_CONFIG_DIR`` overrides the folder. Profiles never contain paths or patient data.
 """
 
 from __future__ import annotations
@@ -106,18 +106,24 @@ BUILTIN: dict[str, tuple[str, ExportOptions]] = {
 
 
 def config_dir() -> Path:
-    override = os.environ.get("MEDCONV_CONFIG_DIR")
+    override = os.environ.get("TOMOLUX_CONFIG_DIR")
     if override:
         return Path(override)
     if sys.platform == "win32":
-        return Path(os.environ.get("APPDATA", Path.home())) / "medconv"
+        return Path(os.environ.get("APPDATA", Path.home())) / "tomolux"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "medconv"
-    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "medconv"
+        return Path.home() / "Library" / "Application Support" / "tomolux"
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tomolux"
 
 
 def profiles_dir() -> Path:
-    return config_dir() / "profiles"
+    folder = config_dir() / "profiles"
+    legacy = config_dir().with_name("medconv") / "profiles"  # before the rename (0.2.x)
+    if not folder.exists() and legacy.is_dir() and not os.environ.get("TOMOLUX_CONFIG_DIR"):
+        import shutil
+
+        shutil.copytree(legacy, folder)
+    return folder
 
 
 def _path(name: str) -> Path:

@@ -415,7 +415,7 @@ def _write_sidecar(
 ) -> Path:
     """Technical description of the exported values. Contains no patient data."""
     info = {
-        "generator": f"medconv {__version__}",
+        "generator": f"Tomolux {__version__}",
         "series": label,
         "modality": series.modality or None,
         "kind": series.kind,

@@ -2,23 +2,23 @@
 
 Da seguire a mano su un computer vero (con schermo), con la build dell'app per quel
 sistema. Tempo indicativo: 45 minuti. Annota per ogni punto **OK / problema** e, per i
-problemi, il messaggio esatto e l'output di `medconv selftest`.
+problemi, il messaggio esatto e l'output di `tomolux selftest`.
 
 Usa esami **tuoi** o di persone che hanno acconsentito, e lasciali fuori dalla repo.
-Se qualcosa va storto non mandare il file: manda la descrizione (`medconv info CARTELLA`
+Se qualcosa va storto non mandare il file: manda la descrizione (`tomolux info CARTELLA`
 non mostra dati del paziente).
 
 ## 0. Preparazione
 - [ ] Scarica l'archivio per il tuo sistema dalla pagina della release (o da *Actions → build apps*) e scompattalo.
-- [ ] `medconv selftest` stampa `all checks passed`.
-- [ ] Avvia `medconv-view`: compaiono le **condizioni d'uso** (non è un dispositivo medico, così com'è, nessuna responsabilità).
+- [ ] `tomolux selftest` stampa `all checks passed`.
+- [ ] Avvia `tomolux-view`: compaiono le **condizioni d'uso** (non è un dispositivo medico, così com'è, nessuna responsabilità).
 - [ ] Premi *Quit*: l'app si chiude. Riavvia e premi *I accept*: si apre la finestra, in inglese.
 - [ ] Riavvia ancora: le condizioni non vengono richieste una seconda volta.
 - [ ] *Settings → Language → Italiano*: l'interfaccia passa in italiano; riavvia e resta in italiano.
 
 ## 0bis. Avvisi legali dentro l'app
 - [ ] *About* / *Informazioni*: compaiono "non è un dispositivo medico", "così com'è" e l'esclusione di responsabilità.
-- [ ] `medconv terms` stampa le condizioni; `medconv --version` riporta l'avviso.
+- [ ] `tomolux terms` stampa le condizioni; `tomolux --version` riporta l'avviso.
 - [ ] Nella cartella dell'app ci sono `DISCLAIMER.md`, `BUNDLE_LICENSE.txt`, `THIRD_PARTY_NOTICES.md` e la cartella `licenses` (con `qt`, `ffmpeg`, `Python`, `VERSIONS.txt`).
 - [ ] Sulla pagina della release ci sono `ffmpeg-sources.tar.gz` e i sorgenti di Qt e PySide6.
 
@@ -53,7 +53,7 @@ non mostra dati del paziente).
 - [ ] Una PET o scintigrafia: si apre in *hot iron*; l'esportazione PNG è ingrandita (non 128 px).
 - [ ] *Salva fotogramma* salva esattamente ciò che vedi (finestra, mappa colori, maschere).
 - [ ] Profilo **archive** su una TC: PNG a 16 bit + `.json`; ImageJ/Fiji li apre.
-- [ ] *File di volume → NIfTI* e *NRRD* su una TC: si aprono in 3D Slicer o ITK-SNAP con l'anatomia al posto giusto (lettere di orientamento coerenti con medconv) e i valori in HU.
+- [ ] *File di volume → NIfTI* e *NRRD* su una TC: si aprono in 3D Slicer o ITK-SNAP con l'anatomia al posto giusto (lettere di orientamento coerenti con Tomolux) e i valori in HU.
 - [ ] Una RM di diffusione (se ne hai una): il messaggio dice che non è una pila regolare e non scrive il volume.
 
 ## 5. Anonimizzazione DICOM
@@ -63,9 +63,9 @@ non mostra dati del paziente).
 - [ ] `anonymization_log.csv` non contiene nomi né percorsi.
 
 ## 6. Riga di comando
-- [ ] `medconv info CARTELLA` elenca le serie.
-- [ ] `medconv convert CARTELLA -o out --profile slides` produce PNG ingranditi con barra di scala.
-- [ ] `medconv watch ARRIVI -o out --once` converte un esame copiato nella cartella.
+- [ ] `tomolux info CARTELLA` elenca le serie.
+- [ ] `tomolux convert CARTELLA -o out --profile slides` produce PNG ingranditi con barra di scala.
+- [ ] `tomolux watch ARRIVI -o out --once` converte un esame copiato nella cartella.
 
 ## 7. Robustezza
 - [ ] Apri una cartella con file non medici (foto, PDF, ZIP): vengono ignorati senza errori.

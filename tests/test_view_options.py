@@ -9,11 +9,11 @@ import pydicom
 import pytest
 from PIL import Image
 
-from medconv.cli import main
-from medconv.colormaps import COLORMAPS, apply_colormap, lut
-from medconv.export import ViewOptions, export_series
-from medconv.loader import load
-from medconv.render import Slab, project, render_frame, resolve_window, slab_range
+from tomolux.cli import main
+from tomolux.colormaps import COLORMAPS, apply_colormap, lut
+from tomolux.export import ViewOptions, export_series
+from tomolux.loader import load
+from tomolux.render import Slab, project, render_frame, resolve_window, slab_range
 
 
 def test_colormaps():
@@ -61,9 +61,9 @@ def test_projection_on_lazy_stack(tmp_path, monkeypatch):
     from .test_large import _ct_stack
 
     folder = _ct_stack(tmp_path / "ct", n=9)
-    monkeypatch.setenv("MEDCONV_LAZY_MB", "0")
+    monkeypatch.setenv("TOMOLUX_LAZY_MB", "0")
     lazy = load([folder])[0][0]
-    monkeypatch.setenv("MEDCONV_LAZY_MB", "1024")
+    monkeypatch.setenv("TOMOLUX_LAZY_MB", "1024")
     eager = load([folder])[0][0]
     for slab in (Slab("mip", 3), Slab("mean", None)):
         assert np.allclose(project(lazy, 4, slab), project(eager, 4, slab))
@@ -152,10 +152,10 @@ def test_cli_view_flags(ct_series, tmp_path):
 def test_player_view_controls(ct_series, us_cine, tmp_path, monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6.QtWidgets")
-    monkeypatch.setenv("MEDCONV_SETTINGS", str(tmp_path / "s.ini"))
+    monkeypatch.setenv("TOMOLUX_SETTINGS", str(tmp_path / "s.ini"))
     from PySide6.QtWidgets import QApplication
 
-    from medconv.gui.app import MainWindow
+    from tomolux.gui.app import MainWindow
 
     app = QApplication.instance() or QApplication([])
     folder, _ = ct_series
@@ -179,7 +179,7 @@ def test_player_view_controls(ct_series, us_cine, tmp_path, monkeypatch):
 
 
 def test_default_colormap_by_modality():
-    from medconv.colormaps import default_colormap
+    from tomolux.colormaps import default_colormap
 
     assert default_colormap("PT") == default_colormap("NM") == "hot iron"
     assert default_colormap("CT") == default_colormap("US") == "gray"

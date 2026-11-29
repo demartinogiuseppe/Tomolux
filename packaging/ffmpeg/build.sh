@@ -58,7 +58,7 @@ cd "$SRC/x264"
 make -j"$JOBS"
 make install
 
-# ------------------------------------------------------------------ x265 (10-bit only: medconv's H.265 output is yuv420p10le)
+# ------------------------------------------------------------------ x265 (10-bit only: tomolux's H.265 output is yuv420p10le)
 X265_FLAGS=(-DCMAKE_INSTALL_PREFIX="$PREFIX" -DCMAKE_BUILD_TYPE=Release -DENABLE_SHARED=OFF -DENABLE_CLI=OFF
   -DHIGH_BIT_DEPTH=ON -DMAIN12=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
 GENERATOR="Unix Makefiles"
@@ -70,8 +70,8 @@ esac
 # the NEW behaviour is fine for this build. (The archived source is the unmodified tree;
 # this script, included with it, makes the same change.)
 sed -i.orig -e '/cmake_policy(SET CMP0025 OLD)/d' -e '/cmake_policy(SET CMP0054 OLD)/d' "$SRC/x265/source/CMakeLists.txt"
-mkdir -p "$SRC/x265/build-medconv"
-cd "$SRC/x265/build-medconv"
+mkdir -p "$SRC/x265/build-tomolux"
+cd "$SRC/x265/build-tomolux"
 cmake -G "$GENERATOR" "${X265_FLAGS[@]}" ../source
 make -j"$JOBS"
 make install
@@ -103,7 +103,7 @@ cp "$SRC/x264/COPYING" "$OUT/licenses/ffmpeg/x264-COPYING"
 cp "$SRC/x265/COPYING" "$OUT/licenses/ffmpeg/x265-COPYING"
 
 {
-  echo "ffmpeg program bundled with medconv"
+  echo "ffmpeg program bundled with tomolux"
   echo "Licence: GPL-2.0-or-later (ffmpeg with --enable-gpl, x264, x265; no other external library)"
   echo
   echo "ffmpeg $FFMPEG_VERSION  https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz"
@@ -128,7 +128,7 @@ cp "$SRC/ffmpeg-$FFMPEG_VERSION.tar.xz" "$SRC/x264-$X264_COMMIT.tar.gz" "$SRC/x2
 cp "$HERE/build.sh" "$HERE/versions.env" "$STAGE/build-scripts/"
 cp "$OUT/build-info.txt" "$STAGE/"
 cat > "$STAGE/README.txt" <<'TXT'
-Complete corresponding source of the ffmpeg program included in the medconv apps.
+Complete corresponding source of the ffmpeg program included in the tomolux apps.
 
 - ffmpeg-*.tar.xz       FFmpeg release tarball, as downloaded from ffmpeg.org
 - x264-*.tar.gz         x264 source tree at the commit that was built

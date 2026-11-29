@@ -43,7 +43,7 @@ def fetch(*urls: str) -> bytes:
     """The first of these URLs that answers (alternative locations of the same file)."""
     errors = []
     for url in urls:
-        req = urllib.request.Request(url, headers={"User-Agent": "medconv-build"})
+        req = urllib.request.Request(url, headers={"User-Agent": "tomolux-build"})
         try:
             with urllib.request.urlopen(req, timeout=300) as resp:  # noqa: S310 - fixed https URLs
                 data = resp.read()

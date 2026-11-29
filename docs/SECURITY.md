@@ -2,7 +2,7 @@
 
 ## Threat model
 
-medconv runs locally and has no network code. The realistic attacker is a **malicious
+Tomolux runs locally and has no network code. The realistic attacker is a **malicious
 or malformed input file**: an exam CD, a file downloaded from the internet, or a colleague's
 export. Untrusted input passes through file names, DICOM strings, header formats that
 reference other files, video containers and native image decoders.
@@ -15,16 +15,16 @@ reference other files, video containers and native image decoders.
 | 2 | **Arbitrary local file read**: Interfile `name of data file`, MetaImage `ElementDataFile`, NRRD `data file` could point anywhere (`/home/user/.ssh/…`) | Contents of a private file shown as an image, then possibly exported and shared | Data files must resolve (symlinks followed) to regular files inside the header's folder; `LIST` and pattern references are checked too | `test_interfile_*`, `test_itk_headers_*`, `test_contained_file_rules` |
 | 3 | **MINC (HDF5) external storage** can reference arbitrary files | Same as 2 | MINC support removed | — |
 | 4 | **ffmpeg input hardening**: playlists (HLS), concat lists and network protocols are classic ffmpeg file-read/SSRF vectors | Blocked by ffmpeg's own defaults in tests, but defaults change between versions | Every ffmpeg input uses `-protocol_whitelist file,pipe` and a `-format_whitelist` of video demuxers | `test_ffmpeg_refuses_playlists_and_concat…` |
-| 5 | **Memory exhaustion**: header dimensions (Rows×Columns×Frames, NIfTI/ITK sizes) are attacker-controlled | Crash or freeze | Size checked before decoding (default 4 GiB, `MEDCONV_MAX_MEMORY_MB`); Interfile data must be a regular file (no `/dev/zero`) | `test_memory_limit` |
+| 5 | **Memory exhaustion**: header dimensions (Rows×Columns×Frames, NIfTI/ITK sizes) are attacker-controlled | Crash or freeze | Size checked before decoding (default 4 GiB, `TOMOLUX_MAX_MEMORY_MB`); Interfile data must be a regular file (no `/dev/zero`) | `test_memory_limit` |
 | 6 | **Terminal escape injection**: warnings quoted file names / DICOM text | Spoofed terminal output | Control characters are stripped from printed text | `test_printable_strips_terminal_escapes` |
 | 7 | **Qt rich text**: error dialogs auto-detected HTML in messages that quote file contents | Misleading dialogs | Message boxes are plain text | — |
-| 8 | **Salt on the command line** is visible in shell history / process list | Weakens pseudonymisation | `MEDCONV_SALT` environment variable; random salt by default | `test_cli_anonymize_random_salt…` |
+| 8 | **Salt on the command line** is visible in shell history / process list | Weakens pseudonymisation | `TOMOLUX_SALT` environment variable; random salt by default | `test_cli_anonymize_random_salt…` |
 
 Already in place before the review:
 - the extracted video temp folder is private (0700) and deleted at exit;
 - ffmpeg is called with argument lists, never a shell;
 - no `eval`, YAML loading or `pickle` of external data (the isolated decoder worker
-  exchanges pickled arrays only with medconv's own child process);
+  exchanges pickled arrays only with Tomolux's own child process);
 - no recent-file history or paths are written to disk; only three preferences are stored.
 
 ## Fuzzing
@@ -41,7 +41,7 @@ input is saved in `fuzz-crashes/`.
     python tools/fuzz.py --replay fuzz-crashes/
 
 - every test run includes a short fixed-seed session (`tests/test_fuzz.py`,
-  `MEDCONV_FUZZ_CASES`, default 150 cases);
+  `TOMOLUX_FUZZ_CASES`, default 150 cases);
 - `.github/workflows/fuzz.yml` fuzzes for 40 minutes every week and on demand, and keeps
   crashing inputs as an artifact.
 
@@ -49,11 +49,11 @@ input is saved in `fuzz-crashes/`.
 2000 streams made **GDCM abort the process** (an uncaught C++ exception ends in
 `std::terminate`), which would close the viewer without a message. pydicom tries GDCM
 after the other decoders have failed, so any corrupt compressed file could reach it.
-Fix (`medconv/decoders.py`): the in-process decoders (pylibjpeg, pyjpegls) are tried
+Fix (`tomolux/decoders.py`): the in-process decoders (pylibjpeg, pyjpegls) are tried
 first; GDCM, the last resort, runs in a separate worker process. If the worker crashes or
 does not answer within 120 s, the file is rejected with an error and a new worker serves
 the next file. The inputs are kept as regression tests (`tests/data/fuzz/`). The
-standalone apps call `multiprocessing.freeze_support()`, and `medconv selftest` checks
+standalone apps call `multiprocessing.freeze_support()`, and `tomolux selftest` checks
 that the worker starts inside the bundle.
 
 ## Review of 22 November 2026 (licence-clean apps)
@@ -64,7 +64,7 @@ that the worker starts inside the bundle.
   Fuzz corpus extended with 12-bit lossy and lossless seeds.
 - **ffmpeg** is now built from source with `--disable-network --disable-autodetect`: only
   native codecs plus x264/x265, no network protocols at all (on top of the
-  `-protocol_whitelist file,pipe` and the demuxer whitelist medconv passes).
+  `-protocol_whitelist file,pipe` and the demuxer whitelist Tomolux passes).
 - **Licence tooling** (`packaging/fetch_third_party.py`, CI only) never writes archive
   members outside its output folder (no `..` or absolute paths).
 - **End-to-end check of every built app** in CI (`tools/e2e_app.py`): conversions,
@@ -84,7 +84,7 @@ that the worker starts inside the bundle.
   so a small file can still use a lot of memory before the pixel-size check runs.
   This is denial of service only.
 - **OpenSSL 1.1.1 inside the python-gdcm wheels.** That OpenSSL version is out of support
-  and has known vulnerabilities. GDCM uses it only for DICOM encryption (CMS), which medconv
+  and has known vulnerabilities. GDCM uses it only for DICOM encryption (CMS), which Tomolux
   never calls, and GDCM itself runs in a separate worker process; network code is not
   involved. It goes away when python-gdcm ships wheels with a current OpenSSL.
 - **Dependencies are pinned by version** (`packaging/constraints.txt`) but not by hash.

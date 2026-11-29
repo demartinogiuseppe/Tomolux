@@ -5,17 +5,18 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 
 import pytest
 
-from medconv.cli import main
-from medconv.profiles import BUILTIN, ExportOptions, all_profiles, delete_profile, load_profile, save_profile
-from medconv.watch import STATE_NAME, WatchState, scan_once, watch
+from tomolux.cli import main
+from tomolux.profiles import BUILTIN, ExportOptions, all_profiles, delete_profile, load_profile, save_profile
+from tomolux.watch import STATE_NAME, WatchState, scan_once, watch
 
 
 @pytest.fixture(autouse=True)
 def config_dir(tmp_path, monkeypatch):
-    monkeypatch.setenv("MEDCONV_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setenv("TOMOLUX_CONFIG_DIR", str(tmp_path / "config"))
     return tmp_path / "config"
 
 
@@ -113,7 +114,7 @@ def test_export_dialog_profiles(tmp_path, monkeypatch):
     pytest.importorskip("PySide6.QtWidgets")
     from PySide6.QtWidgets import QApplication, QInputDialog, QWidget
 
-    from medconv.gui.app import ExportDialog
+    from tomolux.gui.app import ExportDialog
 
     app = QApplication.instance() or QApplication([])
     parent = QWidget()
@@ -129,3 +130,25 @@ def test_export_dialog_profiles(tmp_path, monkeypatch):
     assert dlg.profile.currentData() == "from-dialog"
     parent.deleteLater()
     app.processEvents()
+
+
+@pytest.mark.skipif(sys.platform in ("win32", "darwin"), reason="XDG folders are used on Linux")
+def test_profiles_move_over_from_medconv(tmp_path, monkeypatch):
+    from tomolux.profiles import profiles_dir
+
+    monkeypatch.delenv("TOMOLUX_CONFIG_DIR", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    legacy = tmp_path / "medconv" / "profiles"
+    legacy.mkdir(parents=True)
+    (legacy / "mine.json").write_text("{}")
+    assert (profiles_dir() / "mine.json").is_file()
+    assert profiles_dir() == tmp_path / "tomolux" / "profiles"
+
+
+def test_watch_state_of_medconv_is_reused(tmp_path):
+    indir, outdir = tmp_path / "in", tmp_path / "out"
+    indir.mkdir()
+    outdir.mkdir()
+    (outdir / ".medconv_watch.json").write_text('{"processed": ["x"]}')
+    watch(indir, outdir, ExportOptions(), lambda *a: None, once=True)
+    assert "x" in json.loads((outdir / STATE_NAME).read_text())["processed"]

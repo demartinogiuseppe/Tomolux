@@ -24,9 +24,9 @@ CACHE_SLICES = 64
 
 
 def lazy_threshold_bytes() -> int:
-    """Series larger than this are loaded lazily (env MEDCONV_LAZY_MB, default 256 MB)."""
+    """Series larger than this are loaded lazily (env TOMOLUX_LAZY_MB, default 256 MB)."""
     try:
-        mb = int(os.environ.get("MEDCONV_LAZY_MB", DEFAULT_LAZY_MB))
+        mb = int(os.environ.get("TOMOLUX_LAZY_MB", DEFAULT_LAZY_MB))
     except ValueError:
         mb = DEFAULT_LAZY_MB
     return max(0, mb) * 1024 * 1024

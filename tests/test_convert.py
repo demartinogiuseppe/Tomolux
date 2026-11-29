@@ -8,11 +8,11 @@ import pytest
 from imageio_ffmpeg import count_frames_and_secs
 from PIL import Image
 
-from medconv.anonymize import anonymize_file
-from medconv.cli import main
-from medconv.export import export_series
-from medconv.loader import load
-from medconv.render import apply_window, render_frame, resolve_window
+from tomolux.anonymize import anonymize_file
+from tomolux.cli import main
+from tomolux.export import export_series
+from tomolux.loader import load
+from tomolux.render import apply_window, render_frame, resolve_window
 
 from .conftest import PATIENT_ID, PATIENT_NAME
 
@@ -175,7 +175,7 @@ def test_cli_anonymize_random_salt_and_temp_cleanup(ct_series, h264_dicom, tmp_p
     u2 = pydicom.dcmread(next((tmp_path / "a2").glob("*.dcm"))).SeriesInstanceUID
     assert u1 != u2  # different random salt per run
     # extracted video bitstreams live in a private temp dir removed by cleanup()
-    from medconv import tempfiles
+    from tomolux import tempfiles
 
     s = load([h264_dicom])[0][0]
     tmpdir = s.video_file.parent
@@ -188,8 +188,8 @@ def test_cli_anonymize_random_salt_and_temp_cleanup(ct_series, h264_dicom, tmp_p
 
 def test_single_image_skips_video_formats(mono1, tmp_path):
     """A one-frame video is useless: video formats are dropped for single images."""
-    from medconv.export import plan_export
-    from medconv.loader import load
+    from tomolux.export import plan_export
+    from tomolux.loader import load
 
     series, _ = load([mono1])
     plan = plan_export(series[0], ["png", "mp4", "gif"])
@@ -202,9 +202,9 @@ def test_small_images_are_enlarged_by_default(tmp_path):
     """PET/NM-sized images are enlarged by the CLI; --scale 1 and exact depths keep them as they are."""
     from pydicom.uid import generate_uid
 
-    from medconv.cli import main
-    from medconv.export import auto_scale
-    from medconv.loader import load
+    from tomolux.cli import main
+    from tomolux.export import auto_scale
+    from tomolux.loader import load
 
     from .conftest import base_dataset
 
@@ -220,7 +220,7 @@ def test_small_images_are_enlarged_by_default(tmp_path):
 
 
 def test_teaching_profile_makes_videos_only_of_clips_and_volumes(ct_series, mono1, tmp_path):
-    from medconv.cli import main
+    from tomolux.cli import main
 
     folder, _ = ct_series
     out = tmp_path / "t"
@@ -231,8 +231,8 @@ def test_teaching_profile_makes_videos_only_of_clips_and_volumes(ct_series, mono
 
 
 def test_auto_scale_uses_the_displayed_size():
-    from medconv.export import auto_scale
-    from medconv.model import Series
+    from tomolux.export import auto_scale
+    from tomolux.model import Series
 
     frames = np.zeros((2, 307, 128), np.float32)  # coronal PET: 307 thin slices x 128 pixels
     s = Series(label="pt", modality="PT", kind="volume", frames=frames, pixel_aspect=2.5 / 5.3)
@@ -241,7 +241,7 @@ def test_auto_scale_uses_the_displayed_size():
 
 
 def test_cli_states_terms(capsys):
-    from medconv.cli import main
+    from tomolux.cli import main
 
     assert main(["terms"]) == 0
     out = capsys.readouterr().out

@@ -8,12 +8,12 @@ import pytest
 from PIL import Image
 from pydicom.uid import RLELossless, UltrasoundMultiFrameImageStorage
 
-from medconv.anonymize import MASKED, UNMASKED, anonymize_file
-from medconv.cli import main
-from medconv.export import export_series
-from medconv.loader import load
-from medconv.masking import AVAILABLE, UNAVAILABLE, apply_mask, ultrasound_regions
-from medconv.render import render_frame
+from tomolux.anonymize import MASKED, UNMASKED, anonymize_file
+from tomolux.cli import main
+from tomolux.export import export_series
+from tomolux.loader import load
+from tomolux.masking import AVAILABLE, UNAVAILABLE, apply_mask, ultrasound_regions
+from tomolux.render import render_frame
 
 from .conftest import add_us_regions, base_dataset
 
@@ -73,7 +73,7 @@ def test_export_masks_by_default(us_with_text, tmp_path, fmt):
 
 def _first_frame(path):
     if path.suffix == ".mp4":
-        from medconv.video import iter_video_frames
+        from tomolux.video import iter_video_frames
 
         return next(iter_video_frames(path))
     return np.asarray(Image.open(path).convert("RGB"))
@@ -192,6 +192,6 @@ def test_colour_stills_of_a_series_are_stacked(tmp_path):
     assert stack.mask_status == AVAILABLE
     assert render_frame(stack, 3, mask=True)[:8].max() == 0
     assert stack.kind == "stills"  # separate captures, not a clip
-    from medconv.export import auto_formats
+    from tomolux.export import auto_formats
 
     assert auto_formats(stack) == ["png"]

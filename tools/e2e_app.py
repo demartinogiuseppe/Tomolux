@@ -1,6 +1,6 @@
 """End-to-end check of a built standalone app (run in CI after PyInstaller).
 
-    python tools/e2e_app.py PATH/TO/medconv[.exe]
+    python tools/e2e_app.py PATH/TO/tomolux[.exe]
 
 Creates synthetic exams (no real data), converts them with the *built* command line tool
 and checks every result: images open, videos decode with the bundled ffmpeg, full-depth
@@ -77,7 +77,7 @@ def run(app: str, *args: str) -> str:
     # the console encoding differs between systems (cp1252 on Windows): checks use ASCII words
     r = subprocess.run([app, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     if r.returncode != 0:
-        raise SystemExit(f"FAILED: medconv {' '.join(args)}\n{r.stdout}\n{r.stderr}")
+        raise SystemExit(f"FAILED: tomolux {' '.join(args)}\n{r.stdout}\n{r.stderr}")
     return r.stdout
 
 

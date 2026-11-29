@@ -1,4 +1,4 @@
-"""Installation self-test: ``medconv selftest`` (and ``medconv-view --self-test``).
+"""Installation self-test: ``tomolux selftest`` (and ``tomolux-view --self-test``).
 
 Checks that every bundled component works in *this* installation, which matters most
 for the standalone app, where a missing plugin or data file would otherwise surface
@@ -183,7 +183,7 @@ def _locales(_tmp: Path) -> str:
 
 def _gui(tmp: Path) -> str:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    os.environ["MEDCONV_SETTINGS"] = str(tmp / "settings.ini")  # never touch real settings
+    os.environ["TOMOLUX_SETTINGS"] = str(tmp / "settings.ini")  # never touch real settings
     from PySide6.QtWidgets import QApplication
 
     from .gui.app import MainWindow
@@ -221,9 +221,9 @@ def run(gui: bool = False, out=print) -> bool:
     from . import __version__
 
     checks = CHECKS + ([("player (Qt)", _gui)] if gui else [])
-    out(f"medconv {__version__} self-test")
+    out(f"Tomolux {__version__} self-test")
     ok = True
-    with tempfile.TemporaryDirectory(prefix="medconv_selftest_") as tmpdir:
+    with tempfile.TemporaryDirectory(prefix="tomolux_selftest_") as tmpdir:
         for i, (name, fn) in enumerate(checks):
             sub = Path(tmpdir) / str(i)
             sub.mkdir()
@@ -233,7 +233,7 @@ def run(gui: bool = False, out=print) -> bool:
             except Exception as exc:  # noqa: BLE001 - report every failure
                 ok = False
                 out(f"  FAIL  {name:<16} {type(exc).__name__}: {exc}")
-                if os.environ.get("MEDCONV_DEBUG"):
+                if os.environ.get("TOMOLUX_DEBUG"):
                     traceback.print_exc()
     out("all checks passed" if ok else "some checks FAILED")
     return ok

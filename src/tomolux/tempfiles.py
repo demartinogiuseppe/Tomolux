@@ -15,7 +15,7 @@ _DIRS: list[Path] = []
 
 
 def private_tempdir() -> Path:
-    path = Path(tempfile.mkdtemp(prefix="medconv_"))  # mode 0700
+    path = Path(tempfile.mkdtemp(prefix="tomolux_"))  # mode 0700
     _DIRS.append(path)
     return path
 

@@ -9,12 +9,12 @@ import SimpleITK as sitk
 from imageio_ffmpeg import count_frames_and_secs
 from PIL import Image
 
-from medconv.cli import main
-from medconv.export import export_series
-from medconv.formats import parse_interfile_header
-from medconv.loader import load
-from medconv.reformat import available_planes, reformat
-from medconv.video import ffmpeg_exe
+from tomolux.cli import main
+from tomolux.export import export_series
+from tomolux.formats import parse_interfile_header
+from tomolux.loader import load
+from tomolux.reformat import available_planes, reformat
+from tomolux.video import ffmpeg_exe
 
 
 def _marker_volume():
@@ -146,7 +146,7 @@ def test_stack_window_is_the_most_common_one(tmp_path):
     """The first slice may carry an outlier window: the stack uses the one most slices have."""
     from pydicom.uid import MRImageStorage, generate_uid
 
-    from medconv.loader import load
+    from tomolux.loader import load
 
     from .conftest import base_dataset
 
@@ -168,7 +168,7 @@ def test_native_ybr_cine_is_converted_like_pydicom(tmp_path):
     from pydicom.pixels import convert_color_space
     from pydicom.uid import UltrasoundMultiFrameImageStorage
 
-    from medconv.decoders import pixel_array
+    from tomolux.decoders import pixel_array
 
     from .conftest import base_dataset
 
@@ -189,7 +189,7 @@ def test_12_bit_and_lossless_jpeg_without_gpl_decoders(tmp_path, signed):
     from pydicom.encaps import encapsulate
     from pydicom.uid import CTImageStorage, JPEGExtended12Bit, JPEGLosslessSV1
 
-    from medconv.decoders import pixel_array
+    from tomolux.decoders import pixel_array
 
     from .conftest import base_dataset
 

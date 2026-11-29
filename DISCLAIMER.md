@@ -2,12 +2,12 @@
 
 *Italiano: [docs/DISCLAIMER.it.md](docs/DISCLAIMER.it.md).*
 
-By installing or using medconv you accept these terms. If you do not accept them, do not
+By installing or using Tomolux you accept these terms. If you do not accept them, do not
 use the software.
 
 ## 1. Not a medical device
 
-medconv is **not a medical device** under Regulation (EU) 2017/745 (MDR), nor under any
+Tomolux is **not a medical device** under Regulation (EU) 2017/745 (MDR), nor under any
 other medical-device law (e.g. the US Federal Food, Drug, and Cosmetic Act). It has not
 been certified, cleared or approved by any authority.
 
@@ -16,13 +16,13 @@ sharing images**. It must **not** be used for diagnosis, screening, monitoring, 
 treatment planning, or any other clinical or medical decision, nor to replace the original
 images viewed with certified software by qualified professionals.
 
-Images shown or exported by medconv may be **altered**: windowed (reduced in bit depth),
+Images shown or exported by Tomolux may be **altered**: windowed (reduced in bit depth),
 resampled, reformatted, masked and lossy-compressed. Always keep and refer to the original
 files.
 
 ## 2. Provided "as is", without warranty
 
-medconv is free, open-source software, provided **"as is" and "as available", without
+Tomolux is free, open-source software, provided **"as is" and "as available", without
 warranty of any kind**, express or implied, including but not limited to warranties of
 merchantability, fitness for a particular purpose, accuracy, completeness, availability and
 non-infringement. Software can contain **bugs**: results may be incomplete or wrong, files
@@ -59,8 +59,8 @@ You are solely responsible for:
 
 ## 5. Other
 
-- medconv does not provide medical, legal or professional advice.
-- medconv's source code is released under the MIT licence (`LICENSE`); third-party
+- Tomolux does not provide medical, legal or professional advice.
+- Tomolux's source code is released under the MIT licence (`LICENSE`); third-party
   components keep their own licences (`THIRD_PARTY_NOTICES.md`). Those licences also
   exclude warranties and liability.
 - These terms may be updated with new versions of the software.

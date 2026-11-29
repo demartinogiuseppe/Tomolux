@@ -9,13 +9,13 @@ import pydicom
 import pytest
 from PIL import Image
 
-from medconv.anonymize import MASKED, anonymize_file
-from medconv.cli import main
-from medconv.export import export_series
-from medconv.loader import load
-from medconv.masking import apply_hide, mask_pixels, normalize_rect, parse_rect, visible
-from medconv.reformat import reformat
-from medconv.render import render_frame
+from tomolux.anonymize import MASKED, anonymize_file
+from tomolux.cli import main
+from tomolux.export import export_series
+from tomolux.loader import load
+from tomolux.masking import apply_hide, mask_pixels, normalize_rect, parse_rect, visible
+from tomolux.reformat import reformat
+from tomolux.render import render_frame
 
 
 def test_rect_parsing_and_clipping():
@@ -66,7 +66,7 @@ def test_manual_masks_combine_with_regions_and_scale(us_with_text, tmp_path):
 
 
 def test_manual_masks_in_video_export(us_cine, tmp_path):
-    from medconv.video import iter_video_frames
+    from tomolux.video import iter_video_frames
 
     s = load([us_cine])[0][0]
     s.hide_regions.append((0, 30, 59, 39))
@@ -102,12 +102,12 @@ def test_cli_rejects_malformed_mask(us_cine, tmp_path):
 def test_player_draw_undo_copy_masks(us_cine, tmp_path, monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6.QtWidgets")
-    monkeypatch.setenv("MEDCONV_SETTINGS", str(tmp_path / "s.ini"))
+    monkeypatch.setenv("TOMOLUX_SETTINGS", str(tmp_path / "s.ini"))
     from PySide6.QtCore import QEvent, QPointF, Qt
     from PySide6.QtGui import QMouseEvent
     from PySide6.QtWidgets import QApplication
 
-    from medconv.gui.app import MainWindow
+    from tomolux.gui.app import MainWindow
 
     app = QApplication.instance() or QApplication([])
     second = tmp_path / "second.dcm"

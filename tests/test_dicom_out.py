@@ -7,10 +7,10 @@ import pydicom
 import pytest
 from pydicom.uid import RLELossless
 
-from medconv.cli import main
-from medconv.dicom_out import MF_GRAY_BYTE, MF_GRAY_WORD, MF_TRUE_COLOR, SC
-from medconv.export import ViewOptions, export_series, plan_export
-from medconv.loader import load
+from tomolux.cli import main
+from tomolux.dicom_out import MF_GRAY_BYTE, MF_GRAY_WORD, MF_TRUE_COLOR, SC
+from tomolux.export import ViewOptions, export_series, plan_export
+from tomolux.loader import load
 
 from .conftest import PATIENT_ID, PATIENT_NAME
 
@@ -41,7 +41,7 @@ def test_full_depth_keeps_hounsfield_units(ct_series, tmp_path):
     path = _one(export_series(s, tmp_path, ["dcm"], depth="full"))
     ds = pydicom.dcmread(path)
     assert ds.SOPClassUID == MF_GRAY_WORD and ds.RescaleType == "HU"
-    back = load([path])[0][0]  # medconv reads its own output
+    back = load([path])[0][0]  # tomolux reads its own output
     assert np.array_equal(np.asarray(back.frames), np.asarray(s.frames))
 
 
@@ -72,7 +72,7 @@ def test_unmasked_risk_is_flagged(us_cine, tmp_path):
 
 
 def test_colormap_and_projection_to_dicom(ct_series, tmp_path):
-    from medconv.render import Slab
+    from tomolux.render import Slab
 
     folder, _ = ct_series
     s = load([folder])[0][0]

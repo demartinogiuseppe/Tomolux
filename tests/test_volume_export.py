@@ -12,12 +12,12 @@ import SimpleITK as sitk
 from pydicom.dataset import Dataset, FileMetaDataset
 from pydicom.uid import CTImageStorage, ExplicitVRLittleEndian, generate_uid
 
-from medconv.cli import main
-from medconv.export import export_series
-from medconv.loader import load
-from medconv.model import Series
-from medconv.reformat import reformat
-from medconv.volume_export import VOLUME_FORMATS, storage_dtype
+from tomolux.cli import main
+from tomolux.export import export_series
+from tomolux.loader import load
+from tomolux.model import Series
+from tomolux.reformat import reformat
+from tomolux.volume_export import VOLUME_FORMATS, storage_dtype
 
 SECRET = "VOLUME^SECRET"
 ALL = list(VOLUME_FORMATS)
@@ -89,7 +89,7 @@ def test_every_format_keeps_values_and_geometry(oblique, tmp_path):
         assert np.array_equal(sitk.GetArrayFromImage(im), hu)
         assert im.TransformIndexToPhysicalPoint((3, 5, 4)) == pytest.approx(world(3, 5, 4), abs=1e-4)
 
-    # every file opens again in medconv with the same values and spacing
+    # every file opens again in tomolux with the same values and spacing
     back = load([out])[0]
     assert sorted(b.info["format"] for b in back) == ["Analyze", "Interfile", "MHA", "NIfTI", "NRRD"]
     for b in back:

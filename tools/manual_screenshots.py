@@ -120,8 +120,8 @@ def _save(widget, name: str) -> None:
 def main() -> int:
     from PySide6.QtWidgets import QApplication
 
-    from medconv.gui.app import ExportDialog, MainWindow
-    from medconv.gui.settings import apply_language
+    from tomolux.gui.app import ExportDialog, MainWindow
+    from tomolux.gui.settings import apply_language
 
     OUT.mkdir(parents=True, exist_ok=True)
     app = QApplication.instance() or QApplication(sys.argv[:1])
@@ -161,7 +161,7 @@ def main() -> int:
         _save(win, "ultrasound_masked.png")
 
         dlg = ExportDialog(win, len(win.series), str(data), anonymize=True)
-        dlg.outdir.setText("~/Pictures/medconv")  # not the temporary folder
+        dlg.outdir.setText("~/Pictures/tomolux")  # not the temporary folder
         dlg.show()
         pump()
         _save(dlg, "export_dialog.png")

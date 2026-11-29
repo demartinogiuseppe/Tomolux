@@ -13,7 +13,7 @@ pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from medconv.gui.app import MainWindow  # noqa: E402
+from tomolux.gui.app import MainWindow  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -24,8 +24,8 @@ def app():
 @pytest.fixture(autouse=True)
 def isolated_settings(tmp_path, monkeypatch):
     """Never touch the real user settings; start from defaults (English, anonymize on)."""
-    monkeypatch.setenv("MEDCONV_SETTINGS", str(tmp_path / "settings.ini"))
-    from medconv.gui.settings import apply_language
+    monkeypatch.setenv("TOMOLUX_SETTINGS", str(tmp_path / "settings.ini"))
+    from tomolux.gui.settings import apply_language
 
     apply_language("en")
     yield
@@ -86,7 +86,7 @@ def test_player_end_to_end(app, ct_series, us_cine, h264_dicom, tmp_path):
     win.wait_for_tasks()
     assert len(list(out.rglob("*.png"))) == 25
 
-    shot = os.environ.get("MEDCONV_SCREENSHOT")
+    shot = os.environ.get("TOMOLUX_SCREENSHOT")
     if shot:
         win.select_index(ct)
         win.plane_combo.setCurrentText("acquired")
@@ -214,7 +214,7 @@ def test_single_image_disables_transport(app, mono1):
 
 
 def test_export_dialog_depth_options(app, ct_series, tmp_path, monkeypatch):
-    from medconv.gui import app as gui_app
+    from tomolux.gui import app as gui_app
 
     shown = []
     monkeypatch.setattr(gui_app, "_message", lambda parent, icon, text: shown.append(text))
@@ -242,7 +242,7 @@ def test_export_dialog_depth_options(app, ct_series, tmp_path, monkeypatch):
 
 
 def test_settings_defaults_and_persistence(app, tmp_path):
-    from medconv.gui.settings import Settings, load_settings, save_settings
+    from tomolux.gui.settings import Settings, load_settings, save_settings
 
     s = load_settings()
     assert (s.language, s.anonymize, s.show_burned_text) == ("en", True, False)
@@ -254,7 +254,7 @@ def test_settings_defaults_and_persistence(app, tmp_path):
 
 
 def test_viewer_hides_burned_in_text_by_default(app, us_with_text):
-    from medconv.gui.settings import Settings
+    from tomolux.gui.settings import Settings
 
     win = MainWindow()
     win.show()
@@ -276,8 +276,8 @@ def test_export_follows_anonymize_setting(app, us_with_text, tmp_path):
     import numpy as np
     from PIL import Image
 
-    from medconv.gui import app as gui_app
-    from medconv.gui.settings import Settings
+    from tomolux.gui import app as gui_app
+    from tomolux.gui.settings import Settings
 
     win = MainWindow(Settings(show_burned_text=True))  # viewer shows text, export still masks
     win.show()
@@ -295,7 +295,7 @@ def test_export_follows_anonymize_setting(app, us_with_text, tmp_path):
 def test_language_switch_rebuilds_window_and_keeps_series(app, ct_series):
     from PySide6.QtWidgets import QDialogButtonBox, QToolBar
 
-    from medconv.gui.settings import Settings, SettingsDialog
+    from tomolux.gui.settings import Settings, SettingsDialog
 
     folder, _ = ct_series
     win = MainWindow()
@@ -321,7 +321,7 @@ def test_language_switch_rebuilds_window_and_keeps_series(app, ct_series):
 def test_series_tree_groups_studies(app, tmp_path, us_cine, monkeypatch):
     from .test_large import _ct_stack
 
-    monkeypatch.setenv("MEDCONV_LAZY_MB", "0")  # the CT is loaded lazily
+    monkeypatch.setenv("TOMOLUX_LAZY_MB", "0")  # the CT is loaded lazily
     _ct_stack(tmp_path / "ct", n=8)
     win = MainWindow()
     win.show()
@@ -366,7 +366,7 @@ def test_nuclear_medicine_opens_with_a_colour_map(app, tmp_path):
 @pytest.mark.parametrize("button", ["I accept", "Quit"])
 def test_terms_must_be_accepted_at_first_start(app, button):
     """The dialog states the terms, and only "I accept" counts as accepting (no modal loop)."""
-    from medconv.gui.app import terms_box
+    from tomolux.gui.app import terms_box
 
     box, accept = terms_box()
     text = box.informativeText()
@@ -378,7 +378,7 @@ def test_terms_must_be_accepted_at_first_start(app, button):
 
 
 def test_accepted_terms_survive_the_settings_dialog(app):
-    from medconv.gui.settings import Settings, SettingsDialog, load_settings, save_settings
+    from tomolux.gui.settings import Settings, SettingsDialog, load_settings, save_settings
 
     save_settings(Settings(accepted_terms="1"))
     dlg = SettingsDialog(None, load_settings())

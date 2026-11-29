@@ -1,7 +1,7 @@
 # PyInstaller spec: builds one folder ("onedir") with two programs sharing the same libraries:
-#   medconv-view  the desktop player (no console window)
-#   medconv       the command line tool
-# On macOS the folder becomes medconv.app. Build with:  pyinstaller packaging/medconv.spec
+#   tomolux-view  the desktop player (no console window)
+#   tomolux       the command line tool
+# On macOS the folder becomes tomolux.app. Build with:  pyinstaller packaging/tomolux.spec
 # ruff: noqa
 import os
 import sys
@@ -14,10 +14,10 @@ sys.path.insert(0, str(ROOT / "packaging"))
 from collect_licenses import collect, prune_linux, system_library_notices  # noqa: E402
 
 datas = collect(ROOT, Path(workpath))
-datas += collect_data_files("medconv")  # translations
+datas += collect_data_files("tomolux")  # translations
 # ffmpeg: the program built from source by packaging/ffmpeg/build.sh (releases), or
 # imageio-ffmpeg's own binary for local test builds only (see collect_licenses)
-FFMPEG_DIR = os.environ.get("MEDCONV_FFMPEG_DIR")
+FFMPEG_DIR = os.environ.get("TOMOLUX_FFMPEG_DIR")
 ffmpeg_bins = []
 if FFMPEG_DIR:
     exe = (ROOT / FFMPEG_DIR) / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
@@ -29,7 +29,7 @@ datas += collect_data_files("pydicom")
 datas += collect_data_files("nibabel")
 # decoder plugins are discovered through package metadata (entry points)
 for dist in ("pydicom", "pylibjpeg", "pylibjpeg-openjpeg", "pyjpegls", "python-gdcm", "imagecodecs",
-             "imageio-ffmpeg", "nibabel", "SimpleITK", "numpy", "pillow", "medconv"):
+             "imageio-ffmpeg", "nibabel", "SimpleITK", "numpy", "pillow", "tomolux"):
     try:
         datas += copy_metadata(dist)
     except Exception:
@@ -43,7 +43,7 @@ hidden = (
     # imagecodecs: only the JPEG codec (libjpeg-turbo) is bundled, not its other ~70 codecs
     + ["imagecodecs", "imagecodecs.imagecodecs", "imagecodecs._jpeg", "imagecodecs._shared",
        "imagecodecs._shared_cython"]
-    + collect_submodules("medconv")
+    + collect_submodules("tomolux")
 )
 excludes = ["tkinter", "matplotlib", "IPython", "PyQt5", "PyQt6", "pytest", "PySide6.QtWebEngineCore",
             "PySide6.QtQml", "PySide6.QtQuick", "PySide6.Qt3DCore", "PySide6.QtMultimedia"]
@@ -67,16 +67,16 @@ system_notices = [(str(Path(dest) / Path(src).name), src, "DATA")
 pyz_gui = PYZ(a_gui.pure)
 pyz_cli = PYZ(a_cli.pure)
 
-exe_gui = EXE(pyz_gui, a_gui.scripts, [], exclude_binaries=True, name="medconv-view",
+exe_gui = EXE(pyz_gui, a_gui.scripts, [], exclude_binaries=True, name="tomolux-view",
               console=False, upx=False, argv_emulation=False)
-exe_cli = EXE(pyz_cli, a_cli.scripts, [], exclude_binaries=True, name="medconv",
+exe_cli = EXE(pyz_cli, a_cli.scripts, [], exclude_binaries=True, name="tomolux",
               console=True, upx=False)
 
 coll = COLLECT(exe_gui, a_gui.binaries, a_gui.datas,
                exe_cli, a_cli.binaries, a_cli.datas, system_notices,
-               strip=False, upx=False, name="medconv")
+               strip=False, upx=False, name="tomolux")
 
 if sys.platform == "darwin":
-    app = BUNDLE(coll, name="medconv.app", bundle_identifier="io.github.medconv",
+    app = BUNDLE(coll, name="tomolux.app", bundle_identifier="io.github.tomolux",
                  info_plist={"NSHighResolutionCapable": True, "CFBundleShortVersionString": "0.3.0",
                              "LSApplicationCategoryType": "public.app-category.utilities"})

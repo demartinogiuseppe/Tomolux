@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from medconv import i18n
-from medconv.cli import main
+from tomolux import i18n
+from tomolux.cli import main
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -35,7 +35,7 @@ def test_every_string_is_translated_in_every_language():
 
 
 def test_placeholders_are_preserved():
-    for cat in (ROOT / "src" / "medconv" / "locales").glob("*.json"):
+    for cat in (ROOT / "src" / "tomolux" / "locales").glob("*.json"):
         for en, translated in json.loads(cat.read_text(encoding="utf-8")).items():
             assert sorted(PLACEHOLDER.findall(en)) == sorted(PLACEHOLDER.findall(translated)), (cat.stem, en)
 
@@ -55,7 +55,7 @@ def test_tr_switch_and_fallbacks():
 
 def test_default_is_english_even_with_a_foreign_locale(monkeypatch, capsys, tmp_path):
     monkeypatch.setenv("LANG", "it_IT.UTF-8")
-    monkeypatch.delenv("MEDCONV_LANG", raising=False)
+    monkeypatch.delenv("TOMOLUX_LANG", raising=False)
     assert main(["info", str(tmp_path)]) == 1
     assert "no image series found" in capsys.readouterr().err
 
@@ -75,7 +75,7 @@ def test_cli_lang_option(capsys, tmp_path, code, expected):
 
 
 def test_cli_env_language_and_translated_help(monkeypatch, capsys):
-    monkeypatch.setenv("MEDCONV_LANG", "it")
+    monkeypatch.setenv("TOMOLUX_LANG", "it")
     with pytest.raises(SystemExit):
         main(["convert", "--help"])
     out = capsys.readouterr().out

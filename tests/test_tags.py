@@ -9,8 +9,8 @@ import pytest
 from pydicom.dataset import Dataset
 from pydicom.sequence import Sequence
 
-from medconv.cli import main
-from medconv.tags import HIDDEN_TEXT, filter_rows, read_tags
+from tomolux.cli import main
+from tomolux.tags import HIDDEN_TEXT, filter_rows, read_tags
 
 from .conftest import PATIENT_ID, PATIENT_NAME
 
@@ -75,10 +75,10 @@ def test_cli_tags(rich_dicom, capsys):
 def test_tag_browser_dialog(rich_dicom, tmp_path, monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6.QtWidgets")
-    monkeypatch.setenv("MEDCONV_SETTINGS", str(tmp_path / "s.ini"))
+    monkeypatch.setenv("TOMOLUX_SETTINGS", str(tmp_path / "s.ini"))
     from PySide6.QtWidgets import QApplication
 
-    from medconv.gui.app import MainWindow
+    from tomolux.gui.app import MainWindow
 
     app = QApplication.instance() or QApplication([])
     win = MainWindow()

@@ -1,6 +1,6 @@
 """DICOM tag listing with patient data hidden by default.
 
-Used by the player's tag browser and by ``medconv tags``. A value is hidden when it may
+Used by the player's tag browser and by ``tomolux tags``. A value is hidden when it may
 identify a person: person names, dates and times, identifiers, institution and device
 data, free-text comments, instance UIDs and every private tag (whose content is
 unknown). Showing them is an explicit choice of the user.

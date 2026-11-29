@@ -63,8 +63,8 @@ jobs:
             os: ubuntu-22.04  # older glibc: runs on more distributions
     env:
       PYTHONUTF8: "1"
-      MEDCONV_RELEASE_BUILD: "1"  # every licence text and the source-built ffmpeg must be present
-      MEDCONV_FFMPEG_DIR: ffbin
+      TOMOLUX_RELEASE_BUILD: "1"  # every licence text and the source-built ffmpeg must be present
+      TOMOLUX_FFMPEG_DIR: ffbin
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -92,16 +92,16 @@ jobs:
       - name: Install
         run: python -m pip install -e ".[gui]" "pyinstaller>=6.10" -c packaging/constraints.txt
       - name: Build
-        run: pyinstaller --noconfirm --clean packaging/medconv.spec
+        run: pyinstaller --noconfirm --clean packaging/tomolux.spec
       - name: Self-test the built app
         shell: bash
         env:
           QT_QPA_PLATFORM: offscreen
-          MEDCONV_SETTINGS: ${{ runner.temp }}/settings.ini
+          TOMOLUX_SETTINGS: ${{ runner.temp }}/settings.ini
         run: |
-          if [ "$RUNNER_OS" = "macOS" ]; then BIN=dist/medconv.app/Contents/MacOS; else BIN=dist/medconv; fi
-          "$BIN/medconv" --version
-          "$BIN/medconv" selftest
+          if [ "$RUNNER_OS" = "macOS" ]; then BIN=dist/tomolux.app/Contents/MacOS; else BIN=dist/tomolux; fi
+          "$BIN/tomolux" --version
+          "$BIN/tomolux" selftest
           # the app must use the ffmpeg built from source, not imageio-ffmpeg's download
           find dist -type f -path "*/ffmpeg/ffmpeg*" | grep -q . || { echo "::error::source-built ffmpeg missing"; exit 1; }
           if find dist -path "*imageio_ffmpeg/binaries/ffmpeg*" | grep -q .; then echo "::error::imageio-ffmpeg binary bundled"; exit 1; fi
@@ -111,14 +111,14 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
-          if [ "$RUNNER_OS" = "macOS" ]; then BIN=dist/medconv.app/Contents/MacOS; else BIN=dist/medconv; fi
-          EXE="$BIN/medconv"; [ "$RUNNER_OS" = "Windows" ] && EXE="$BIN/medconv.exe"
+          if [ "$RUNNER_OS" = "macOS" ]; then BIN=dist/tomolux.app/Contents/MacOS; else BIN=dist/tomolux; fi
+          EXE="$BIN/tomolux"; [ "$RUNNER_OS" = "Windows" ] && EXE="$BIN/tomolux.exe"
           python tools/e2e_app.py "$EXE"
           if [ "$RUNNER_OS" = "Windows" ]; then
             # the player is a windowed program: check its exit code
-            powershell -Command "\$p = Start-Process -FilePath '$BIN/medconv-view.exe' -ArgumentList '--self-test' -Wait -PassThru; exit \$p.ExitCode"
+            powershell -Command "\$p = Start-Process -FilePath '$BIN/tomolux-view.exe' -ArgumentList '--self-test' -Wait -PassThru; exit \$p.ExitCode"
           else
-            "$BIN/medconv-view" --self-test
+            "$BIN/tomolux-view" --self-test
           fi
       - name: Package
         shell: bash
@@ -126,16 +126,16 @@ jobs:
           mkdir -p out
           # software bill of materials: every Python component of this build, with versions and licences
           python -m pip install -q cyclonedx-bom
-          python -m cyclonedx_py environment --of JSON -o out/medconv-${{ matrix.name }}-sbom.cdx.json
+          python -m cyclonedx_py environment --of JSON -o out/tomolux-${{ matrix.name }}-sbom.cdx.json
           case "$RUNNER_OS" in
-            Windows) powershell -Command "Compress-Archive -Path dist/medconv -DestinationPath out/medconv-${{ matrix.name }}.zip" ;;
-            macOS)   ditto -c -k --keepParent dist/medconv.app out/medconv-${{ matrix.name }}.zip ;;
-            Linux)   tar -C dist -czf out/medconv-${{ matrix.name }}.tar.gz medconv ;;
+            Windows) powershell -Command "Compress-Archive -Path dist/tomolux -DestinationPath out/tomolux-${{ matrix.name }}.zip" ;;
+            macOS)   ditto -c -k --keepParent dist/tomolux.app out/tomolux-${{ matrix.name }}.zip ;;
+            Linux)   tar -C dist -czf out/tomolux-${{ matrix.name }}.tar.gz tomolux ;;
           esac
           ls -la out
       - uses: actions/upload-artifact@v7
         with:
-          name: medconv-${{ matrix.name }}
+          name: tomolux-${{ matrix.name }}
           path: out/*
           retention-days: 30
 
@@ -152,7 +152,7 @@ jobs:
           path: src
       - uses: actions/download-artifact@v8
         with:
-          pattern: medconv-*
+          pattern: tomolux-*
           path: out
           merge-multiple: true
       # complete corresponding source of the GPL/LGPL programs and libraries in the apps
@@ -168,7 +168,7 @@ jobs:
         shell: bash
         run: |
           ls -la out
-          for n in medconv-windows-x64.zip medconv-macos-arm64.zip medconv-linux-x64.tar.gz ffmpeg-sources.tar.gz; do
+          for n in tomolux-windows-x64.zip tomolux-macos-arm64.zip tomolux-linux-x64.tar.gz ffmpeg-sources.tar.gz; do
             test -s "out/$n" || { echo "::error::missing $n"; exit 1; }
           done
           ls out/qtbase-everywhere-src-*.tar.xz out/pyside-setup-everywhere-src-*.tar.xz
@@ -203,5 +203,5 @@ jobs:
           else
             # creates the tag on the built commit if it does not exist yet
             gh release create "$TAG" out/* --repo "$REPO" --target "$GITHUB_SHA" \
-              --title "medconv $TAG" --notes-file notes.md
+              --title "Tomolux $TAG" --notes-file notes.md
           fi

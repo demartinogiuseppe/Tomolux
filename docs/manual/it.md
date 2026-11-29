@@ -1,6 +1,6 @@
-# Manuale di medconv
+# Manuale di Tomolux
 
-medconv apre immagini e video medici (DICOM, NIfTI, NRRD, Interfile, file video) e li
+Tomolux apre immagini e video medici (DICOM, NIfTI, NRRD, Interfile, file video) e li
 converte in immagini, video, schede PDF o copie DICOM comuni. È pensato per didattica,
 presentazioni, ricerca e archivi personali. **Non è un dispositivo medico e non va usato
 per la diagnosi.**
@@ -24,30 +24,30 @@ Indice:
 ## 1. Primi passi
 
 **App autonoma.** Scarica dalla pagina Releases l'archivio per il tuo sistema,
-estrailo e avvia `medconv-view` (il player), oppure usa `medconv` (riga di comando) dalla
+estrailo e avvia `tomolux-view` (il player), oppure usa `tomolux` (riga di comando) dalla
 stessa cartella. Non serve installare altro. Al primo avvio:
 
-- il player mostra le **condizioni d'uso** ([DISCLAIMER.it.md](../DISCLAIMER.it.md)): medconv non è
+- il player mostra le **condizioni d'uso** ([DISCLAIMER.it.md](../DISCLAIMER.it.md)): Tomolux non è
   un dispositivo medico, è fornito "così com'è" senza garanzie, e sei responsabile di come lo usi
   e di controllare ciò che condividi. Si avvia solo se le accetti;
 
 - **Windows**: SmartScreen può segnalare un editore sconosciuto: *Ulteriori informazioni → Esegui comunque*.
 - **macOS**: clic destro sull'app → *Apri*, solo la prima volta.
 
-**Verifica dell'installazione** in qualsiasi momento con `medconv selftest`: prova ogni
+**Verifica dell'installazione** in qualsiasi momento con `tomolux selftest`: prova ogni
 decoder, l'encoder video, le traduzioni e il player, e stampa `all checks passed`.
 
 **Lingua.** L'inglese è la lingua predefinita. *Impostazioni → Lingua* nel player, oppure
-`--lang it` da riga di comando (anche `MEDCONV_LANG`). Disponibili italiano, francese,
+`--lang it` da riga di comando (anche `TOMOLUX_LANG`). Disponibili italiano, francese,
 tedesco e spagnolo.
 
 ## 2. Aprire un esame
 
 - **Player**: *Apri file* / *Apri cartella* nella barra degli strumenti, oppure trascina
   file e cartelle sulla finestra.
-- **Riga di comando**: `medconv info /percorso/esame` elenca il contenuto senza convertire.
+- **Riga di comando**: `tomolux info /percorso/esame` elenca il contenuto senza convertire.
 
-Cosa riconosce medconv:
+Cosa riconosce Tomolux:
 
 | Hai | Cosa succede |
 |---|---|
@@ -102,10 +102,10 @@ nascosti finché non scegli *Mostra dati del paziente*.
 
 Le immagini mediche contengono dati personali in due posti: nei **metadati del file**
 (nome, data di nascita, ID, ospedale) e a volte **nei pixel** (testo stampato
-dall'apparecchio, tipico di ecografia, endoscopia e screenshot). medconv gestisce entrambi,
+dall'apparecchio, tipico di ecografia, endoscopia e screenshot). Tomolux gestisce entrambi,
 ma **la verifica del risultato prima della condivisione spetta a te.**
 
-Cosa fa medconv di default:
+Cosa fa Tomolux di default:
 - le esportazioni PNG, JPEG, TIFF, MP4, GIF e PDF **non contengono metadati DICOM**; i nomi
   dei file sono `<Modalità>_S<serie>_<hash>`;
 - *Anonimizza* è **attivo** di default (*Impostazioni*);
@@ -150,10 +150,10 @@ Scelte consigliate:
 Esempi da riga di comando:
 
 ```bash
-medconv convert esame/ -o out/ --profile slides
-medconv convert tc/ -o out/ -f mp4 -w lung -p coronal
-medconv convert eco.dcm -o out/ -f mp4 -f gif
-medconv convert tc/ -o out/ -f png --slab mip:15 --annotate
+tomolux convert esame/ -o out/ --profile slides
+tomolux convert tc/ -o out/ -f mp4 -w lung -p coronal
+tomolux convert eco.dcm -o out/ -f mp4 -f gif
+tomolux convert tc/ -o out/ -f png --slab mip:15 --annotate
 ```
 
 **Barra di scala e lettere di orientamento** (`--annotate`) sono calcolate dalla geometria
@@ -194,14 +194,14 @@ e la sua posizione nel corpo:
 Questi file non contengono dati del paziente. Immagini a colori, video e piani ricostruiti
 non vengono scritti come volumi, e nemmeno le serie che non sono un'unica pila regolare di
 fette (es. RM di diffusione con più volumi nelle stesse posizioni): un messaggio lo segnala.
-medconv inoltre *apre* i file PET ECAT 7 (`.v`). Questi file servono per ricerca e didattica,
+Tomolux inoltre *apre* i file PET ECAT 7 (`.v`). Questi file servono per ricerca e didattica,
 **non per uso diagnostico**.
 
 ## 7. Copie DICOM anonimizzate
 
 Per dare file DICOM a qualcun altro (un collega, un progetto di ricerca):
 
-- **Player**: *Anonimizza…*; **riga di comando**: `medconv anonymize esame/ -o anon/`.
+- **Player**: *Anonimizza…*; **riga di comando**: `tomolux anonymize esame/ -o anon/`.
 - Gli originali non vengono mai modificati.
 - Vengono rimossi nomi, ID, dati di struttura e apparecchio, descrizioni e tag privati; gli
   UID sono sostituiti; il testo impresso delle ecografie e le tue maschere manuali vengono
@@ -211,7 +211,7 @@ Per dare file DICOM a qualcun altro (un collega, un progetto di ricerca):
   stesso scarto segreto (1–10 anni), così l'intervallo tra gli esami resta invariato: utile
   per gli studi di follow-up.
 - **Stessi codici tra esecuzioni diverse**: passa ogni volta lo stesso segreto, con `--salt`
-  o meglio con la variabile d'ambiente `MEDCONV_SALT`. Tieni il segreto riservato: chi lo
+  o meglio con la variabile d'ambiente `TOMOLUX_SALT`. Tieni il segreto riservato: chi lo
   possiede può ricollegare gli pseudonimi agli ID originali dei pazienti.
 - `anonymization_log.csv` documenta cosa è stato fatto su ogni file (senza nomi né percorsi).
 - **TC/RM della testa**: una ricostruzione 3D può mostrare il volto. `--deface`
@@ -223,9 +223,9 @@ Per dare file DICOM a qualcun altro (un collega, un progetto di ricerca):
 I **profili** salvano un insieme di opzioni di esportazione con un nome:
 
 ```bash
-medconv profiles list
-medconv profiles save lezione -f png -f mp4 --annotate -w soft
-medconv convert esame/ -o out/ --profile lezione
+tomolux profiles list
+tomolux profiles save lezione -f png -f mp4 --annotate -w soft
+tomolux convert esame/ -o out/ --profile lezione
 ```
 
 Nel player: *Esporta… → Salva come profilo…*. I profili sono piccoli file JSON e non
@@ -234,22 +234,22 @@ contengono mai percorsi o dati dei pazienti.
 **Cartella sorvegliata**: converte ogni esame che arriva in una cartella.
 
 ```bash
-medconv watch /percorso/arrivi -o /percorso/out --profile teaching
-medconv watch /percorso/arrivi -o /percorso/out --profile teaching --once   # da un'attività pianificata
+tomolux watch /percorso/arrivi -o /percorso/out --profile teaching
+tomolux watch /percorso/arrivi -o /percorso/out --profile teaching --once   # da un'attività pianificata
 ```
 
 I file vengono convertiti quando non cambiano più da 10 secondi (`--settle`), così una copia
 in corso non viene mai elaborata a metà. I file già convertiti sono ricordati (come hash) in
-`.medconv_watch.json` nella cartella di destinazione.
+`.tomolux_watch.json` nella cartella di destinazione.
 
 ## 9. Risoluzione dei problemi
 
 | Problema | Soluzione |
 |---|---|
-| Un file viene saltato con "Unable to decode the pixel data" | l'immagine compressa è danneggiata; medconv la rifiuta senza chiudersi. Prova un'altra copia dell'esame |
-| "… above the … MB limit" | l'intestazione richiede un'immagine enorme. Se il file è autentico, aumenta `MEDCONV_MAX_MEMORY_MB` |
+| Un file viene saltato con "Unable to decode the pixel data" | l'immagine compressa è danneggiata; Tomolux la rifiuta senza chiudersi. Prova un'altra copia dell'esame |
+| "… above the … MB limit" | l'intestazione richiede un'immagine enorme. Se il file è autentico, aumenta `TOMOLUX_MAX_MEMORY_MB` |
 | Una TC appare slavata | scegli una finestra TC (`-w soft`, `lung`, `bone`, …) oppure `-w auto` |
 | Il video non parte in PowerPoint | esporta con `--video-codec h264` (`h265` e `ffv1` richiedono player recenti o VLC) |
 | Un file Interfile o MHD non si apre | il file dati deve stare nella stessa cartella dell'intestazione |
 | Interfaccia nella lingua sbagliata | *Impostazioni → Lingua*, oppure `--lang it` |
-| Altro | esegui `medconv selftest` e allega l'output quando segnali il problema |
+| Altro | esegui `tomolux selftest` e allega l'output quando segnali il problema |

@@ -63,9 +63,9 @@ def contained_file(header: Path, reference: str) -> Path:
 
 
 def max_bytes() -> int:
-    """Upper bound for one decoded series (default 4 GiB, env MEDCONV_MAX_MEMORY_MB)."""
+    """Upper bound for one decoded series (default 4 GiB, env TOMOLUX_MAX_MEMORY_MB)."""
     try:
-        mb = int(os.environ.get("MEDCONV_MAX_MEMORY_MB", "4096"))
+        mb = int(os.environ.get("TOMOLUX_MAX_MEMORY_MB", "4096"))
     except ValueError:
         mb = 4096
     return max(64, mb) * 1024 * 1024
@@ -76,7 +76,7 @@ def check_size(nbytes: float, what: str) -> None:
     if nbytes > limit:
         raise MemoryError(
             f"{what}: would need {nbytes / 2**20:.0f} MB, above the {limit >> 20} MB limit "
-            "(raise MEDCONV_MAX_MEMORY_MB if the file is genuine)"
+            "(raise TOMOLUX_MAX_MEMORY_MB if the file is genuine)"
         )
 
 

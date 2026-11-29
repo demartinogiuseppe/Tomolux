@@ -11,17 +11,17 @@ import pydicom
 import pytest
 from pydicom.uid import CTImageStorage, generate_uid
 
-from medconv.anonymize import (
+from tomolux.anonymize import (
     AnonymizeOptions,
     anonymize_dataset,
     anonymize_files,
     date_offset_days,
     patient_pseudonym,
 )
-from medconv.cli import main
-from medconv.deface import DefaceError, deface_mask
-from medconv.loader import load
-from medconv.model import Series
+from tomolux.cli import main
+from tomolux.deface import DefaceError, deface_mask
+from tomolux.loader import load
+from tomolux.model import Series
 
 from .conftest import PATIENT_ID, PATIENT_NAME, base_dataset
 
@@ -183,11 +183,11 @@ def test_cli_deface_also_covers_reformats(tmp_path):
 def test_player_anonymize_dialog(tmp_path, us_cine, monkeypatch):
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6.QtWidgets")
-    monkeypatch.setenv("MEDCONV_SETTINGS", str(tmp_path / "s.ini"))
+    monkeypatch.setenv("TOMOLUX_SETTINGS", str(tmp_path / "s.ini"))
     from PySide6.QtWidgets import QApplication
 
-    from medconv.gui import app as gui_app
-    from medconv.gui.anonymize_dialog import AnonymizeDialog
+    from tomolux.gui import app as gui_app
+    from tomolux.gui.anonymize_dialog import AnonymizeDialog
 
     monkeypatch.setattr(gui_app, "_message", lambda *a: None)
     app = QApplication.instance() or QApplication([])

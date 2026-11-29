@@ -1,4 +1,4 @@
-"""List every translatable string (tr("...") / N_("...")) in src/medconv.
+"""List every translatable string (tr("...") / N_("...")) in src/tomolux.
 
 Usage:
     python tools/i18n_extract.py            # print the strings as JSON
@@ -12,7 +12,7 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "src" / "medconv"
+ROOT = Path(__file__).resolve().parents[1] / "src" / "tomolux"
 
 
 def extract(root: Path = ROOT) -> list[str]:

@@ -80,7 +80,7 @@ def contact_sheet(
         "{n} of {total} frames", n=len(indices), total=series.num_frames
     )
     # the built-in font has no em dash
-    footer = f"medconv {__version__} · " + tr("Not a medical device — not for diagnostic use").replace("—", "-")
+    footer = f"Tomolux {__version__} · " + tr("Not a medical device — not for diagnostic use").replace("—", "-")
     written: list[Path] = []
     if "sheet" in formats:
         cols = max(1, min(len(images), math.ceil(math.sqrt(len(images) * 4 / 3))))
@@ -102,8 +102,8 @@ def contact_sheet(
             resolution=150,
             title=f"{label} contact sheet",
             author="",
-            producer=f"medconv {__version__}",
-            creator="medconv",
+            producer=f"Tomolux {__version__}",
+            creator="Tomolux",
         )
         written.append(dst)
     return written

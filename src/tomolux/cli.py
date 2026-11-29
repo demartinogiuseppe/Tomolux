@@ -1,4 +1,4 @@
-"""Command line interface: ``medconv info|convert|view|anonymize``."""
+"""Command line interface: ``tomolux info|convert|view|anonymize``."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 import warnings
 from pathlib import Path
 
-from . import __version__
+from . import SUBTITLE, __version__
 from .anonymize import DATE_MODES
 from .colormaps import COLORMAPS
 from .export import ALL_FORMATS, DEPTHS
@@ -31,7 +31,7 @@ def _warn_fmt(
 
 warnings.formatwarning = _warn_fmt
 
-# row names of `medconv info`, translated when printed
+# row names of `tomolux info`, translated when printed
 _INFO_ROWS = [
     N_("modality"),
     N_("syntax"),
@@ -217,9 +217,9 @@ def cmd_view(args) -> int:
     try:
         from .gui.app import main as gui_main
     except ImportError as exc:
-        print(tr("the player needs PySide6: pip install 'medconv[gui]' ({error})", error=exc), file=sys.stderr)
+        print(tr("the player needs PySide6: pip install 'tomolux[gui]' ({error})", error=exc), file=sys.stderr)
         return 1
-    return gui_main(["medconv"] + [str(p) for p in args.inputs], language=args.lang)
+    return gui_main(["tomolux"] + [str(p) for p in args.inputs], language=args.lang)
 
 
 def cmd_tags(args) -> int:
@@ -256,8 +256,8 @@ def cmd_anonymize(args) -> int:
     if not files:
         print(tr("no DICOM files found"), file=sys.stderr)
         return 1
-    # random by default; MEDCONV_SALT avoids exposing the secret in shell history / process list
-    salt = args.salt or os.environ.get("MEDCONV_SALT") or secrets.token_hex(16)
+    # random by default; TOMOLUX_SALT avoids exposing the secret in shell history / process list
+    salt = args.salt or os.environ.get("TOMOLUX_SALT") or secrets.token_hex(16)
     options = AnonymizeOptions(
         dates=args.dates,
         keep_descriptions=args.keep_descriptions,
@@ -308,7 +308,7 @@ def _slab_text(text: str) -> str:
 
 def add_export_options(sp) -> None:
     """Export options shared by convert, watch and 'profiles save' (None = not given)."""
-    sp.add_argument("--profile", help=tr("start from this export profile ('medconv profiles list')"))
+    sp.add_argument("--profile", help=tr("start from this export profile ('tomolux profiles list')"))
     sp.add_argument(
         "-f", "--format", action="append", choices=ALL_FORMATS, help=tr("output format, repeatable (default: auto)")
     )
@@ -396,22 +396,22 @@ def cmd_terms(_args) -> int:
 
 
 def short_terms() -> str:
-    return tr("Not a medical device, not for diagnostic use. Provided as is, without warranty: see 'medconv terms'.")
+    return tr("Not a medical device, not for diagnostic use. Provided as is, without warranty: see 'tomolux terms'.")
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="medconv",
-        description=tr("Medical imaging viewer and converter."),
+        prog="tomolux",
+        description="Tomolux - " + tr("medical image viewer and converter"),
         epilog=short_terms(),
     )
     p.add_argument(
         "--version",
         action="version",
-        version=f"medconv {__version__}\n" + short_terms(),
+        version=f"Tomolux {__version__} - {SUBTITLE}\n" + short_terms(),
     )
     p.add_argument(
-        "--lang", choices=sorted(LANGUAGES), help=tr("interface language (default: English, or MEDCONV_LANG)")
+        "--lang", choices=sorted(LANGUAGES), help=tr("interface language (default: English, or TOMOLUX_LANG)")
     )
     sub = p.add_subparsers(dest="command", required=True)
 
@@ -450,7 +450,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_export_options(sp)
     sp.set_defaults(func=cmd_profiles)
 
-    sp = sub.add_parser("view", help=tr("open the desktop player (needs: pip install medconv[gui])"))
+    sp = sub.add_parser("view", help=tr("open the desktop player (needs: pip install tomolux[gui])"))
     sp.add_argument("inputs", nargs="*", type=Path, help=tr("files or folders to open"))
     sp.set_defaults(func=cmd_view)
 
@@ -461,7 +461,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--salt",
         help=tr(
             "secret used to remap UIDs; reuse it to keep UIDs consistent across runs "
-            "(default: random per run, or MEDCONV_SALT)"
+            "(default: random per run, or TOMOLUX_SALT)"
         ),
     )
     sp.add_argument(

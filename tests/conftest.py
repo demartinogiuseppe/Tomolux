@@ -18,7 +18,7 @@ from pydicom.uid import (
     generate_uid,
 )
 
-from medconv.video import ffmpeg_exe
+from tomolux.video import ffmpeg_exe
 
 PATIENT_NAME = "Rossi^Mario"
 PATIENT_ID = "PID-123456"

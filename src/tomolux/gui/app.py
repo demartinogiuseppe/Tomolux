@@ -1,4 +1,4 @@
-"""medconv desktop player: browse series, scroll/play frames, adjust window, export."""
+"""Tomolux desktop player: browse series, scroll/play frames, adjust window, export."""
 
 from __future__ import annotations
 
@@ -160,7 +160,7 @@ def to_qimage(pixels: np.ndarray) -> QImage:
 
 def _message(parent: QWidget, icon: QMessageBox.Icon, text: str) -> None:
     """Message box that never interprets text as HTML (messages can quote file contents)."""
-    box = QMessageBox(icon, "medconv", text, QMessageBox.StandardButton.Ok, parent)
+    box = QMessageBox(icon, "Tomolux", text, QMessageBox.StandardButton.Ok, parent)
     box.setTextFormat(Qt.TextFormat.PlainText)
     box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     box.open()  # window-modal but non-blocking: background work and tests keep running
@@ -607,7 +607,7 @@ class MainWindow(QMainWindow):
     def __init__(self, settings: Settings | None = None) -> None:
         super().__init__()
         self.settings = settings or load_settings()
-        self.setWindowTitle(f"medconv {__version__} — {disclaimer()}")
+        self.setWindowTitle(f"Tomolux {__version__} — {disclaimer()}")
         self.resize(1280, 820)
         self.setAcceptDrops(True)
 
@@ -1299,7 +1299,7 @@ class MainWindow(QMainWindow):
     def anonymize_dialog(self) -> None:
         if not self.series:
             return
-        dlg = AnonymizeDialog(self, str(Path(self._last_dir) / "medconv_anonymized"), len(self.series))
+        dlg = AnonymizeDialog(self, str(Path(self._last_dir) / "tomolux_anonymized"), len(self.series))
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
         chosen = [self.series[self.current_idx]] if dlg.scope_current.isChecked() else list(self.series)
@@ -1423,7 +1423,7 @@ class MainWindow(QMainWindow):
         if not self.series:
             return
         dlg = ExportDialog(
-            self, len(self.series), str(Path(self._last_dir) / "medconv_export"), anonymize=self.settings.anonymize
+            self, len(self.series), str(Path(self._last_dir) / "tomolux_export"), anonymize=self.settings.anonymize
         )
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
@@ -1495,7 +1495,12 @@ class MainWindow(QMainWindow):
             tr("Open-source components and their licenses: see THIRD_PARTY_NOTICES.md."),
             *terms_paragraphs()[1:],
         ]
-        QMessageBox.about(self, tr("About medconv"), f"<b>medconv {__version__}</b><br>" + "<br><br>".join(paragraphs))
+        QMessageBox.about(
+            self,
+            tr("About Tomolux"),
+            f"<b>Tomolux {__version__}</b><br><i>{tr('medical image viewer and converter')}</i><br><br>"
+            + "<br><br>".join(paragraphs),
+        )
 
     # ----------------------------------------------------------------- settings
 
@@ -1551,7 +1556,7 @@ def main(argv: list[str] | None = None, language: str | None = None) -> int:
 
         return 0 if run(gui=True) else 1
     app = QApplication.instance() or QApplication(argv)
-    app.setApplicationName("medconv")
+    app.setApplicationName("Tomolux")
     settings = load_settings()
     if language:  # --lang on the command line wins for this session
         settings.language = language

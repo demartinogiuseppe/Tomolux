@@ -1,4 +1,4 @@
-"""Terms of use shown by the player at first start and by ``medconv terms``.
+"""Terms of use shown by the player at first start and by ``tomolux terms``.
 
 The full text is DISCLAIMER.md (English) and docs/DISCLAIMER.it.md (Italian). Raising
 TERMS_VERSION asks every user to accept the terms again.
@@ -14,7 +14,7 @@ TERMS_VERSION = "1"
 def terms_paragraphs() -> list[str]:
     return [
         tr(
-            "medconv is not a medical device and must not be used for diagnosis, treatment or any "
+            "Tomolux is not a medical device and must not be used for diagnosis, treatment or any "
             "other clinical decision. Displayed and exported images may be altered (windowed, "
             "resampled, compressed): always keep the original files."
         ),

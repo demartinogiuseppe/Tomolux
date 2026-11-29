@@ -1,7 +1,7 @@
 """Minimal translation support (gettext-style, no build step).
 
 User-facing strings are written in English in the code and wrapped in ``tr()``. Each
-language has a JSON catalogue in ``medconv/locales/<code>.json`` mapping the English
+language has a JSON catalogue in ``tomolux/locales/<code>.json`` mapping the English
 text to its translation; missing entries fall back to English. ``{name}`` placeholders
 are filled after translation, so word order can change between languages.
 
@@ -31,7 +31,7 @@ def load_catalog(code: str) -> dict[str, str]:
     if code == DEFAULT_LANGUAGE:
         return {}
     try:
-        text = resources.files("medconv").joinpath("locales").joinpath(f"{code}.json").read_text(encoding="utf-8")
+        text = resources.files("tomolux").joinpath("locales").joinpath(f"{code}.json").read_text(encoding="utf-8")
     except (FileNotFoundError, OSError):
         return {}
     return {k: v for k, v in json.loads(text).items() if isinstance(v, str) and v}
@@ -52,8 +52,8 @@ def get_language() -> str:
 
 
 def env_language() -> str | None:
-    """Language requested through MEDCONV_LANG (the default stays English, not the OS locale)."""
-    return os.environ.get("MEDCONV_LANG") or None
+    """Language requested through TOMOLUX_LANG (the default stays English, not the OS locale)."""
+    return os.environ.get("TOMOLUX_LANG") or None
 
 
 def N_(text: str) -> str:  # noqa: N802 - gettext convention

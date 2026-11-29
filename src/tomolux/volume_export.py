@@ -43,7 +43,7 @@ VOLUME_FORMAT_NAMES = {
     "analyze": "Analyze 7.5",
     "interfile": "Interfile 3.3",
 }
-NOTE = "medconv research export, not for diagnostic use"
+NOTE = "Tomolux research export, not for diagnostic use"
 
 
 @dataclass
@@ -264,9 +264,9 @@ def _interfile(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: f
         "!INTERFILE :=",
         "; " + NOTE,
         "!imaging modality := nucmed",
-        "!originating system := medconv",
+        "!originating system := tomolux",
         "!version of keys := 3.3",
-        "!conversion program := medconv",
+        "!conversion program := tomolux",
         f"!program version := {__version__}",
         "!GENERAL DATA :=",
         "!data offset in bytes := 0",

@@ -1,6 +1,8 @@
-# medconv
+# Tomolux — medical image viewer and converter
 
-Viewer and converter for medical imaging files. It reads DICOM (ultrasound, CT, MR,
+*(formerly medconv)*
+
+Tomolux opens medical imaging files and converts them to formats anyone can use. It reads DICOM (ultrasound, CT, MR,
 nuclear medicine, angiography, endoscopy, ...), NIfTI, Analyze, MGH, NRRD, MetaImage,
 Interfile, ECAT 7 and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP4 / GIF**,
 PDF contact sheets, DICOM Secondary Capture and, for research software, volume files
@@ -8,14 +10,14 @@ PDF contact sheets, DICOM Secondary Capture and, for research software, volume f
 
 > **Not a medical device — not for diagnostic or clinical use.** Output is for viewing,
 > teaching and sharing, and may be altered (windowed, resampled, compressed): always keep the
-> original files. medconv is provided **"as is", without warranty of any kind**; to the
+> original files. Tomolux is provided **"as is", without warranty of any kind**; to the
 > extent permitted by law the authors accept **no liability** for damage arising from its
 > use, from improper use or from bugs. You are responsible for checking anonymized output and
 > for complying with privacy law. Using it means accepting the
 > [terms of use](DISCLAIMER.md) ([italiano](docs/DISCLAIMER.it.md)). See also
 > [docs/LEGAL.md](docs/LEGAL.md).
 
-![The medconv player (synthetic CT phantom)](docs/manual/img/player.png)
+![The Tomolux player (synthetic CT phantom)](docs/manual/img/player.png)
 
 ## Status
 
@@ -37,18 +39,18 @@ GitHub Actions for **Windows (x64)**, **macOS (Apple Silicon)** and **Linux (x64
 
 | System | Unpack, then start | Command line tool |
 |---|---|---|
-| Windows | `medconv\medconv-view.exe` | `medconv\medconv.exe` |
-| macOS | `medconv.app` | `medconv.app/Contents/MacOS/medconv` |
-| Linux | `medconv/medconv-view` | `medconv/medconv` |
+| Windows | `tomolux\tomolux-view.exe` | `tomolux\tomolux.exe` |
+| macOS | `tomolux.app` | `tomolux.app/Contents/MacOS/tomolux` |
+| Linux | `tomolux/tomolux-view` | `tomolux/tomolux` |
 
 - The apps are **not code-signed**, so the system warns the first time:
   - **Windows** SmartScreen: *More info → Run anyway*.
   - **macOS**: right-click the app → *Open*, or run
-    `xattr -dr com.apple.quarantine medconv.app`.
+    `xattr -dr com.apple.quarantine tomolux.app`.
 - Download size: about 110 MB (macOS), 115 MB (Windows) and 180 MB (Linux).
-- `medconv selftest` (or `medconv-view --self-test`) checks every component of the
+- `tomolux selftest` (or `tomolux-view --self-test`) checks every component of the
   installation.
-- **Licences**: medconv is MIT; the app also contains Qt (LGPL-3.0) and permissively
+- **Licences**: Tomolux is MIT; the app also contains Qt (LGPL-3.0) and permissively
   licensed libraries, and runs a bundled ffmpeg program built from source (GPL-2.0-or-later).
   Every licence text is inside the app (`BUNDLE_LICENSE.txt`, `licenses/`), and each release
   offers the complete corresponding source of the (L)GPL components next to the apps.
@@ -67,7 +69,7 @@ Linux needs the usual Qt runtime libraries (e.g. `libegl1 libxkbcommon0 libfontc
 ## Desktop player
 
 ```bash
-medconv view /path/to/exam      # or: medconv-view
+tomolux view /path/to/exam      # or: tomolux-view
 ```
 
 - Open files or folders from the toolbar, or drag & drop them onto the window.
@@ -101,7 +103,7 @@ medconv view /path/to/exam      # or: medconv-view
 - The player groups series by **study** (Study 1, Study 2, …, with modality and study
   description). Studies are told apart internally by a hash, and no patient name or date
   is shown.
-- **Large series load lazily**: above 256 MB (`MEDCONV_LAZY_MB`), slices are decoded only when
+- **Large series load lazily**: above 256 MB (`TOMOLUX_LAZY_MB`), slices are decoded only when
   shown or exported, with a cache of the most recent ones. A 1000-slice CT opens
   immediately; coronal/sagittal views load the full volume only when you pick them.
 - A progress bar shows each stage while reading big folders.
@@ -110,23 +112,23 @@ medconv view /path/to/exam      # or: medconv-view
 
 ```bash
 # What is in this folder?
-medconv info /path/to/exam
+tomolux info /path/to/exam
 
 # Convert everything with sensible defaults:
 #   single images -> PNG, cine loops / videos -> MP4, CT/MR stacks -> PNG slices + MP4 scroll
-medconv convert /path/to/exam -o out/
+tomolux convert /path/to/exam -o out/
 
 # Choose formats, window and planes
-medconv convert exam/ -o out/ -f png -f mp4 -w lung
-medconv convert ct/ -o out/ -f mp4 -p axial -p coronal -p sagittal
-medconv convert exam/ -o out/ -w 40,400          # center,width
-medconv convert scinti.dcm -o out/ --scale 1     # small NM/PET matrices are enlarged by default; keep 128 px
+tomolux convert exam/ -o out/ -f png -f mp4 -w lung
+tomolux convert ct/ -o out/ -f mp4 -p axial -p coronal -p sagittal
+tomolux convert exam/ -o out/ -w 40,400          # center,width
+tomolux convert scinti.dcm -o out/ --scale 1     # small NM/PET matrices are enlarged by default; keep 128 px
 
 # De-identified (pseudonymised) DICOM copies; ultrasound burned-in text removed from the pixels
-medconv anonymize exam/ -o anon/                     # random secret per run
-medconv anonymize exam/ -o anon/ --salt my-secret    # same codes, UIDs and date shifts across runs
-medconv anonymize exam/ -o anon/ --dates shift --keep-characteristics   # research datasets
-medconv anonymize head_ct/ -o anon/ --deface         # experimental face removal
+tomolux anonymize exam/ -o anon/                     # random secret per run
+tomolux anonymize exam/ -o anon/ --salt my-secret    # same codes, UIDs and date shifts across runs
+tomolux anonymize exam/ -o anon/ --dates shift --keep-characteristics   # research datasets
+tomolux anonymize head_ct/ -o anon/ --deface         # experimental face removal
 ```
 
 ### Profiles and watch folder
@@ -143,25 +145,25 @@ medconv anonymize head_ct/ -o anon/ --deface         # experimental face removal
 | `pacs` | DICOM Secondary Capture, anonymized |
 
 ```bash
-medconv convert exam/ -o out/ --profile teaching           # a profile...
-medconv convert exam/ -o out/ --profile archive -f tiff    # ...with options on top
-medconv profiles save mine -f png -f pdf --annotate -w lung
-medconv profiles list | show mine | delete mine
+tomolux convert exam/ -o out/ --profile teaching           # a profile...
+tomolux convert exam/ -o out/ --profile archive -f tiff    # ...with options on top
+tomolux profiles save mine -f png -f pdf --annotate -w lung
+tomolux profiles list | show mine | delete mine
 ```
 
-Your profiles are JSON files in the configuration folder (`%APPDATA%\medconv`,
-`~/Library/Application Support/medconv`, `~/.config/medconv`; `MEDCONV_CONFIG_DIR`
+Your profiles are JSON files in the configuration folder (`%APPDATA%\tomolux`,
+`~/Library/Application Support/tomolux`, `~/.config/tomolux`; `TOMOLUX_CONFIG_DIR`
 overrides it). In the player's export dialog you can pick a profile or *Save as profile…*.
 
 The **watch folder** converts new exams automatically:
 
 ```bash
-medconv watch /path/to/inbox -o /path/to/converted --profile teaching
+tomolux watch /path/to/inbox -o /path/to/converted --profile teaching
 ```
 
 - **New files**: converted once they have not changed for `--settle` seconds (default 10),
   so an exam still being copied is never processed half-way.
-- **Memory of past work**: `.medconv_watch.json` in the output folder records what has been
+- **Memory of past work**: `.tomolux_watch.json` in the output folder records what has been
   processed, as hashes, never as paths.
 - **One-off runs**: `--once` converts what is there now and exits, which suits a scheduled task.
 
@@ -187,9 +189,9 @@ spacing is recorded in the JSON instead.
 Colour images and videos are 8-bit by nature and stay 8-bit.
 
 ```bash
-medconv convert ct/ -o out/ -d full              # lossless 16-bit PNG slices + lossless MKV + JSON
-medconv convert ct/ -o out/ -d 16 -w lung        # smooth 16-bit lung window, 10-bit HEVC video
-medconv convert pet/ -o out/ -d float            # exact float TIFF
+tomolux convert ct/ -o out/ -d full              # lossless 16-bit PNG slices + lossless MKV + JSON
+tomolux convert ct/ -o out/ -d 16 -w lung        # smooth 16-bit lung window, 10-bit HEVC video
+tomolux convert pet/ -o out/ -d float            # exact float TIFF
 ```
 
 Video codecs (`--video-codec`):
@@ -201,7 +203,7 @@ Video codecs (`--video-codec`):
 
 ### DICOM anonymization
 
-`medconv anonymize`, or *Anonymize…* in the player, writes de-identified copies; the
+`tomolux anonymize`, or *Anonymize…* in the player, writes de-identified copies; the
 originals are never changed. The defaults follow the DICOM PS3.15 Basic Profile:
 - removes names, IDs, institution and device data, private tags and free-text descriptions;
   remaps UIDs; blacks out burned-in text (Ultrasound Regions and manual masks);
@@ -261,7 +263,7 @@ original values** (HU, activity, ...) for 3D Slicer, ITK-SNAP, FSL, SPM, AMIDE, 
 similar tools:
 
 ```bash
-medconv convert EXAM/ -o out -f nii -f nrrd
+tomolux convert EXAM/ -o out -f nii -f nrrd
 ```
 
 - **Exact values**: whole numbers are stored as 16/32-bit integers, others as 32-bit float;
@@ -309,13 +311,13 @@ medconv convert EXAM/ -o out -f nii -f nrrd
 ### Burned-in text in ultrasound (anonymization)
 
 Ultrasound scanners print the patient's name, date and hospital into the image itself.
-medconv removes it using the **Ultrasound Regions** stored in the DICOM file
+Tomolux removes it using the **Ultrasound Regions** stored in the DICOM file
 (Sequence of Ultrasound Regions, 0018,6011). These rectangles mark where the real
 image is, and everything outside them is blacked out. No OCR is involved.
 
 - **On by default** for every export (`--no-anonymize` keeps the text), and in the
   player's export dialog.
-- `medconv anonymize` also removes the text from the DICOM pixel data
+- `tomolux anonymize` also removes the text from the DICOM pixel data
   (`--keep-pixels` skips this).
 - The player hides the text on screen too. *Settings → Show burned-in text in the viewer*
   shows it again, but exports still follow the anonymization setting.
@@ -334,7 +336,7 @@ image is, and everything outside them is blacked out. No OCR is involved.
 
 ### DICOM tags
 
-- **Player**: *DICOM tags* (Ctrl+T). **Command line**: `medconv tags file.dcm [-s text]`.
+- **Player**: *DICOM tags* (Ctrl+T). **Command line**: `tomolux tags file.dcm [-s text]`.
 - Every tag is listed, sequences included, and the list can be searched.
 - Values that may identify a person are hidden by default: names, dates and times, IDs,
   institution/device/AE titles, free-text descriptions and comments, instance UIDs and all
@@ -344,7 +346,7 @@ image is, and everything outside them is blacked out. No OCR is involved.
 
 English by default. Italian, French, German and Spanish are also available:
 - player: *Settings → Language*;
-- command line: `--lang it`, or the `MEDCONV_LANG` environment variable.
+- command line: `--lang it`, or the `TOMOLUX_LANG` environment variable.
 
 Messages that come from third-party libraries (pydicom, ffmpeg) stay in English.
 To add a language, add a column to `tools/locales_src.py` and run it;
@@ -356,14 +358,14 @@ To add a language, add a column to `tools/locales_src.py` and run it;
 - Output file names are `<Modality>_S<series>_<hash>`: no names or IDs.
 - PNG/JPEG/MP4 are written without any DICOM metadata.
 - **Burned-in text**: removed from ultrasound images that record their image regions (see above).
-  Elsewhere `medconv` warns when it is likely.
+  Elsewhere `tomolux` warns when it is likely.
 - `anonymize` is pseudonymisation in GDPR terms, even after the pixel masking.
 - Hostile input files are handled defensively: see [docs/SECURITY.md](docs/SECURITY.md).
 - Details: [docs/LEGAL.md](docs/LEGAL.md). Dependency licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Related tools and prior art
 
-Everything medconv does exists somewhere else. What it adds is the combination: player and
+Everything Tomolux does exists somewhere else. What it adds is the combination: player and
 converter in one tool, cross-platform and MIT-licensed, with many input formats, lossless
 high-bit-depth export and privacy defaults. If one of these fits your need better, use it.
 
@@ -375,7 +377,7 @@ high-bit-depth export and privacy defaults. If one of these fits your need bette
 | [Horos](https://horosproject.org/) / OsiriX | Full viewer with movie export | macOS only |
 | [3D Slicer](https://www.slicer.org/) | Reads everything, MPR, segmentation, STL | Large research platform rather than a simple player/converter |
 | [DCMTK dcm2avi](https://dcmtk.org/en/dcmtk-expansion-modules/dcm2avi/) | Multi-frame DICOM → AVI with VOI windowing | AVI only, command line, commercial module |
-| [(X)MedCon](https://xmedcon.sourceforge.io/) | Converts DICOM, Interfile, NIfTI, Analyze, ECAT ↔ PNG/GIF; (L)GPL | Closest multi-format converter; no MP4, no modern player. medconv's volume formats were written from the public format specifications with nibabel and SimpleITK; no (X)MedCon code is used |
+| [(X)MedCon](https://xmedcon.sourceforge.io/) | Converts DICOM, Interfile, NIfTI, Analyze, ECAT ↔ PNG/GIF; (L)GPL | Closest multi-format converter; no MP4, no modern player. Tomolux's volume formats were written from the public format specifications with nibabel and SimpleITK; no (X)MedCon code is used |
 | [dcm2niix](https://github.com/rordenlab/dcm2niix) | Lossless DICOM → NIfTI/NRRD | Research conversion, no images/videos |
 | [dicom2gif](https://pypi.org/project/dicom2gif/) | Python, cine → GIF/APNG/TIFF with windowing | No MP4, no player |
 | [DICOM Media Exporter](https://github.com/MedAI-Clemson/dicom-media-exporter) | Python + ffmpeg, ultrasound DICOM → MP4 | Batch extraction for AI datasets, no GUI |
@@ -407,9 +409,9 @@ so a corrupt file is rejected with a message instead of closing the application.
 repository (one exam per file or subfolder) and record a snapshot before a change:
 
 ```bash
-python tools/regression.py record ~/medconv-corpus --snapshots ~/medconv-snapshots
+python tools/regression.py record ~/tomolux-corpus --snapshots ~/tomolux-snapshots
 # ... change the code ...
-python tools/regression.py check ~/medconv-corpus --snapshots ~/medconv-snapshots
+python tools/regression.py check ~/tomolux-corpus --snapshots ~/tomolux-snapshots
 ```
 
 `check` compares, per series, the derived metadata (modality, frames, spacing, frame rate,
@@ -423,4 +425,4 @@ Manual acceptance test before a release: [docs/RELEASE_CHECKLIST.it.md](docs/REL
 ---
 DICOM® is the registered trademark of the National Electrical Manufacturers Association (NEMA)
 for its standards publications relating to digital communications of medical information.
-medconv is not affiliated with or endorsed by NEMA.
+Tomolux is not affiliated with or endorsed by NEMA.

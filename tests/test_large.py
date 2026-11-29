@@ -8,11 +8,11 @@ import pytest
 from pydicom.fileset import FileSet
 from pydicom.uid import CTImageStorage, generate_uid
 
-from medconv.export import export_series
-from medconv.lazy import LazyStack
-from medconv.loader import collect_files, load
-from medconv.reformat import reformat
-from medconv.render import full_range_encoding, render_frame, resolve_window
+from tomolux.export import export_series
+from tomolux.lazy import LazyStack
+from tomolux.loader import collect_files, load
+from tomolux.reformat import reformat
+from tomolux.render import full_range_encoding, render_frame, resolve_window
 
 from .conftest import base_dataset
 
@@ -38,7 +38,7 @@ def _ct_stack(folder, n=12, study_uid=None, series_number=3):
 
 @pytest.fixture
 def lazy_env(monkeypatch):
-    monkeypatch.setenv("MEDCONV_LAZY_MB", "0")  # every stack is lazy
+    monkeypatch.setenv("TOMOLUX_LAZY_MB", "0")  # every stack is lazy
 
 
 def test_lazy_stack_behaves_like_an_array(tmp_path, lazy_env):
@@ -55,7 +55,7 @@ def test_lazy_stack_behaves_like_an_array(tmp_path, lazy_env):
 def test_lazy_matches_eager(tmp_path, lazy_env, monkeypatch):
     folder = _ct_stack(tmp_path / "ct")
     lazy = load([folder])[0][0]
-    monkeypatch.setenv("MEDCONV_LAZY_MB", "1024")
+    monkeypatch.setenv("TOMOLUX_LAZY_MB", "1024")
     eager = load([folder])[0][0]
     assert isinstance(eager.frames, np.ndarray)
     assert np.array_equal(np.asarray(lazy.frames), eager.frames)

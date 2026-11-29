@@ -565,7 +565,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
 
     Single-frame images sharing SeriesInstanceUID and size are stacked into one
     volume (or cine, for time-based modalities); multi-frame files stay separate.
-    Stacks above ``MEDCONV_LAZY_MB`` are decoded lazily, slice by slice.
+    Stacks above ``TOMOLUX_LAZY_MB`` are decoded lazily, slice by slice.
     """
     report = progress or (lambda stage, done, total: None)
     groups: dict[tuple, list[tuple[Path, Dataset]]] = defaultdict(list)
