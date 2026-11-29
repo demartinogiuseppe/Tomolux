@@ -2,7 +2,9 @@
 
 Viewer and converter for medical imaging files. It reads DICOM (ultrasound, CT, MR,
 nuclear medicine, angiography, endoscopy, ...), NIfTI, Analyze, MGH, NRRD, MetaImage,
-Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP4 / GIF**.
+Interfile, ECAT 7 and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP4 / GIF**,
+PDF contact sheets, DICOM Secondary Capture and, for research software, volume files
+(**NIfTI, NRRD, MetaImage, Analyze 7.5, Interfile 3.3**).
 
 > **Not a medical device — not for diagnostic or clinical use.** Output is for viewing,
 > teaching and sharing, and may be altered (windowed, resampled, compressed): always keep the
@@ -22,6 +24,7 @@ Interfile and ordinary video files, and writes standard **PNG / JPEG / TIFF / MP
 | 1 | Core library + CLI: DICOM → PNG/JPEG/TIFF/MP4/GIF, windowing, batch, anonymization | done |
 | 2 | More inputs: NIfTI/Analyze/MGH, NRRD/MetaImage, Interfile, plain video; MPR reformats | done |
 | 3 | Desktop player (PySide6): series browser, scroll/cine playback, window/level, planes, export | done |
+| 4 | Volume files (NIfTI, NRRD, MetaImage, Analyze, Interfile) with exact geometry; ECAT 7 input | done |
 
 ## Download (no installation needed)
 
@@ -250,6 +253,32 @@ Format `dcm` writes the exported images back as **DICOM Secondary Capture** (RLE
   original study in a PACS.
 - `BurnedInAnnotation` is set to `YES` when burned-in text may remain.
 
+### Volume files for research software
+
+Formats `nii` (NIfTI-1, `.nii.gz`), `nrrd`, `mha` (MetaImage), `analyze` (Analyze 7.5,
+`.hdr`+`.img`) and `interfile` (Interfile 3.3, `.hv`+`.v`) write the **whole volume with its
+original values** (HU, activity, ...) for 3D Slicer, ITK-SNAP, FSL, SPM, AMIDE, STIR and
+similar tools:
+
+```bash
+medconv convert EXAM/ -o out -f nii -f nrrd
+```
+
+- **Exact values**: whole numbers are stored as 16/32-bit integers, others as 32-bit float;
+  no window, colour map or resize, whatever `-d` says.
+- **Exact geometry** (NIfTI, NRRD, MetaImage): origin, direction cosines and slice step
+  from the DICOM positions, oblique planes and gantry tilt included. Checked against
+  dcm2niix on real CT, MR and PET exams (same values, same positions).
+- **Analyze 7.5 and Interfile 3.3** have no place for position or orientation: only the
+  spacing is kept (Analyze voxels are put in the LAS order SPM/FSL expect). Prefer NIfTI.
+- **No patient data**: the files hold the voxel grid, its geometry and the note
+  "not for diagnostic use"; manual masks are applied. Colour images, videos and separate
+  captures (where burned-in text usually is) are not written as volume files.
+- Series whose slices are not one evenly spaced stack (several volumes at the same
+  positions, as in diffusion MR, or missing slices) are skipped with a message, rather than
+  written with a wrong geometry. Reformatted planes are skipped too: a volume file holds
+  every plane. Cine loops become 4D files (x, y, 1, time).
+
 ### Windows (`-w`)
 - `dicom` (default): the window stored in the file, or `auto` if missing
 - `auto`: 0.5–99.5 percentile over the whole series (no flicker in videos)
@@ -265,6 +294,7 @@ Format `dcm` writes the exported images back as **DICOM Secondary Capture** (RLE
 | NIfTI / Analyze / MGH | `.nii`, `.nii.gz`, `.hdr`+`.img`, `.mgz` | reoriented to radiological view; 4D gives a volume + a time cine |
 | ITK formats | `.nrrd`, `.nhdr`, `.mha`, `.mhd`, `.gipl` | via SimpleITK, reoriented to LPS; data files must be in the same folder |
 | Interfile (NM) | `.hv`, `.h33`, `.hdr` + data file (same folder) | static, dynamic, gated, tomographic |
+| ECAT 7 (PET) | `.v` (detected by content) | image files via nibabel; dynamic studies give a volume + a time cine; ECAT stores no orientation |
 | Video | `.mp4`, `.avi`, `.mov`, `.mkv`, `.mpg`, `.wmv`, ... | streamed, never fully loaded for export; audio dropped |
 
 ### What is handled
@@ -345,7 +375,7 @@ high-bit-depth export and privacy defaults. If one of these fits your need bette
 | [Horos](https://horosproject.org/) / OsiriX | Full viewer with movie export | macOS only |
 | [3D Slicer](https://www.slicer.org/) | Reads everything, MPR, segmentation, STL | Large research platform rather than a simple player/converter |
 | [DCMTK dcm2avi](https://dcmtk.org/en/dcmtk-expansion-modules/dcm2avi/) | Multi-frame DICOM → AVI with VOI windowing | AVI only, command line, commercial module |
-| [(X)MedCon](https://xmedcon.sourceforge.io/) | Converts DICOM, Interfile, NIfTI, Analyze, ECAT ↔ PNG/GIF; (L)GPL | Closest multi-format converter; no MP4, no modern player |
+| [(X)MedCon](https://xmedcon.sourceforge.io/) | Converts DICOM, Interfile, NIfTI, Analyze, ECAT ↔ PNG/GIF; (L)GPL | Closest multi-format converter; no MP4, no modern player. medconv's volume formats were written from the public format specifications with nibabel and SimpleITK; no (X)MedCon code is used |
 | [dcm2niix](https://github.com/rordenlab/dcm2niix) | Lossless DICOM → NIfTI/NRRD | Research conversion, no images/videos |
 | [dicom2gif](https://pypi.org/project/dicom2gif/) | Python, cine → GIF/APNG/TIFF with windowing | No MP4, no player |
 | [DICOM Media Exporter](https://github.com/MedAI-Clemson/dicom-media-exporter) | Python + ffmpeg, ultrasound DICOM → MP4 | Batch extraction for AI datasets, no GUI |

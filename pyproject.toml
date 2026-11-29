@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "medconv"
-version = "0.2.2"
+version = "0.3.0"
 description = "Medical imaging viewer and converter: DICOM (and more) to PNG/JPEG/MP4/GIF"
 readme = "README.md"
 license = "MIT"

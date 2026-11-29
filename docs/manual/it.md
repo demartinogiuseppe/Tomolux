@@ -177,6 +177,26 @@ frame. ImageJ/Fiji, Python e MATLAB leggono questi file direttamente.
 Per un PACS o un altro visualizzatore DICOM, il profilo **pacs** scrive file **DICOM
 Secondary Capture** (formato `dcm`), anonimi di default.
 
+### File di volume per software di ricerca
+
+Per 3D Slicer, ITK-SNAP, FSL, SPM, AMIDE e programmi simili, spunta **File di volume** in
+*Esporta…* (oppure usa `-f nii`, `-f nrrd`, `-f mha`, `-f analyze`, `-f interfile`). Ogni
+volume di TC, RM, PET o medicina nucleare diventa un unico file con tutti i valori originali
+e la sua posizione nel corpo:
+
+| Formato | File | Posizione e orientamento |
+|---|---|---|
+| NIfTI | `.nii.gz` | sì (consigliato) |
+| NRRD, MetaImage | `.nrrd`, `.mha` | sì |
+| Analyze 7.5 | `.hdr` + `.img` | no, solo la spaziatura (formato vecchio) |
+| Interfile 3.3 | `.hv` + `.v` | no, solo la spaziatura (medicina nucleare) |
+
+Questi file non contengono dati del paziente. Immagini a colori, video e piani ricostruiti
+non vengono scritti come volumi, e nemmeno le serie che non sono un'unica pila regolare di
+fette (es. RM di diffusione con più volumi nelle stesse posizioni): un messaggio lo segnala.
+medconv inoltre *apre* i file PET ECAT 7 (`.v`). Questi file servono per ricerca e didattica,
+**non per uso diagnostico**.
+
 ## 7. Copie DICOM anonimizzate
 
 Per dare file DICOM a qualcun altro (un collega, un progetto di ricerca):

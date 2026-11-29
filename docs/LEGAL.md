@@ -87,6 +87,10 @@ Medical images are **health data**, a special category under GDPR Art. 9.
   - PNG/JPEG/TIFF/GIF/MP4 are written without DICOM metadata, and MP4 with
     `-map_metadata -1`;
   - audio tracks of input videos are dropped;
+  - volume files (NIfTI, NRRD, MetaImage, Analyze, Interfile) hold only the voxel grid,
+    its geometry and the note "not for diagnostic use"; the patient fields of the formats
+    (e.g. Analyze `db_name`, NIfTI `aux_file`) are left empty; ECAT input headers are read
+    for technical fields only;
   - the player and `medconv info` show technical metadata only (no patient, physician,
     institution or date fields).
 - **Minimal persistent state.** The player stores three preferences only: language,
@@ -106,6 +110,11 @@ See `THIRD_PARTY_NOTICES.md`. In short:
   (GPL-2.0-or-later);
 - every release with apps also carries the complete corresponding source of these
   (L)GPL components, and each app contains all licence texts and attributions.
+
+The volume formats (NIfTI, NRRD, MetaImage, Analyze 7.5, Interfile 3.3) and the ECAT 7
+reader were written from the public format specifications, with nibabel (MIT) and SimpleITK
+(Apache-2.0). No code of (X)MedCon (LGPL/GPL) or of other converters was copied or consulted;
+dcm2niix (BSD) was run only as an independent check of the results.
 
 None of this restricts personal use. It matters only when you redistribute a packaged build.
 

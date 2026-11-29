@@ -20,12 +20,20 @@ from .render import Slab, encode_full_range, full_range_encoding, project, rende
 from .security import output_path, safe_name
 from .sheets import contact_sheet
 from .video import CODEC_EXT, VideoWriter, iter_video_frames, transcode_to_mp4
+from .volume_export import VOLUME_FORMATS, write_volume
 
 IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "tiff": "TIFF"}
 VIDEO_FORMATS = {"mp4", "mkv", "gif"}
 SHEET_FORMATS = {"sheet", "pdf"}  # contact sheet as PNG / multi-page PDF
 DICOM_FORMATS = {"dcm"}  # Secondary Capture
-ALL_FORMATS = tuple(IMAGE_FORMATS) + tuple(sorted(VIDEO_FORMATS)) + tuple(sorted(SHEET_FORMATS)) + ("dcm", "auto")
+ALL_FORMATS = (
+    tuple(IMAGE_FORMATS)
+    + tuple(sorted(VIDEO_FORMATS))
+    + tuple(sorted(SHEET_FORMATS))
+    + ("dcm",)
+    + tuple(VOLUME_FORMATS)  # original values with geometry, whatever the depth
+    + ("auto",)
+)
 DEPTHS = ("8", "16", "full", "float")
 EIGHT_BIT_ONLY = {"jpg", "gif", "sheet", "pdf"}
 
@@ -81,10 +89,14 @@ def plan_export(series: Series, formats: list[str], depth: str = "8", codec: str
     - depth ``16``: windowed, 65536 levels (PNG/TIFF 16-bit; video as 10-bit HEVC or 16-bit FFV1).
     - depth ``full``: original values, lossless 16-bit (PNG/TIFF/FFV1) + a JSON with the value mapping.
     - depth ``float``: original values as 32-bit float TIFF.
+    Volume formats (NIfTI, NRRD, ...) always hold the original values and are not planned here.
     Colour series and decoded videos are 8-bit by nature and are exported at depth 8.
     """
     if depth not in DEPTHS:
         raise ValueError(f"unknown depth '{depth}', use one of {', '.join(DEPTHS)}")
+    formats = [f for f in formats if f not in VOLUME_FORMATS]  # written apart, with original values
+    if not formats:
+        return ExportPlan([], depth, "h264")
     notes: list[str] = []
     if depth != "8" and (series.is_color or series.kind == "video"):
         notes.append(tr("{label}: colour/video data is 8-bit; exported at depth 8", label=series.label))
@@ -154,6 +166,16 @@ def export_series(
     ``annotations``: burn a scale bar and orientation letters into 8-bit images and videos.
     ``sheet``/``pdf`` formats write a contact sheet of up to ``sheet_tiles`` frames.
     """
+    volume_fmts = [f for f in formats if f in VOLUME_FORMATS]
+    formats = [f for f in formats if f not in VOLUME_FORMATS]
+    mask = anonymize and series.can_mask
+    written: list[Path] = []
+    if volume_fmts:
+        outdir.mkdir(parents=True, exist_ok=True)
+        for fmt in volume_fmts:
+            written += write_volume(series, outdir, safe_name(series.label), fmt, mask, notes)
+        if not formats:
+            return written
     plan = plan_export(series, formats, depth, video_codec)
     if notes is not None:
         notes.extend(plan.notes)
@@ -166,11 +188,9 @@ def export_series(
                     reason=tr(series.mask_reason),
                 )
             )
-    mask = anonymize and series.can_mask
     outdir.mkdir(parents=True, exist_ok=True)
     fmts, depth = list(plan.formats), plan.depth
 
-    written: list[Path] = []
     if plan.eight_bit and plan.eight_bit != fmts:
         written += export_series(
             series,

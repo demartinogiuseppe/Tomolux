@@ -14,8 +14,8 @@ are pinned in `packaging/constraints.txt`.
 | imagecodecs (JPEG module only) with libjpeg-turbo | BSD-3-Clause; libjpeg-turbo: IJG, BSD-3-Clause, zlib | 12-bit and lossless JPEG |
 | numpy (with OpenBLAS) | BSD-3-Clause and others | arrays |
 | Pillow (with libjpeg-turbo, libpng, libtiff, FreeType, ...) | MIT-CMU and bundled-library licences | PNG/JPEG/TIFF/GIF writing |
-| nibabel | MIT | NIfTI / Analyze / MGH |
-| SimpleITK with ITK | Apache-2.0; ITK third-party modules under their own licences | NRRD, MetaImage, MINC, ... |
+| nibabel | MIT | NIfTI / Analyze / MGH / ECAT 7 reading; NIfTI and Analyze writing |
+| SimpleITK with ITK | Apache-2.0; ITK third-party modules under their own licences | NRRD, MetaImage, GIPL reading; NRRD and MetaImage writing |
 | imageio-ffmpeg | BSD-2-Clause | runs ffmpeg |
 | **ffmpeg** with x264 and x265, built by `packaging/ffmpeg/build.sh` | **GPL-2.0-or-later** | video decoding and encoding, run as a separate program |
 | **PySide6-Essentials, Shiboken6, Qt 6** (with ICU on Linux) | **LGPL-3.0** (Qt's third-party code under its own licences) | desktop player |

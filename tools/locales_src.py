@@ -1328,6 +1328,50 @@ T: dict[str, tuple[str, str, str, str]] = {
         "{label}: Tiefe {depth} behält die Originalpixel (keine Skalierung); der Abstand steht in der JSON-Datei",
         "{label}: la profundidad {depth} conserva los píxeles originales (sin redimensionar); el espaciado está en el archivo JSON",
     ),
+    # ------------------------------------------------------------------ volume files
+    "Volume files": ("File di volume", "Fichiers de volume", "Volumendateien", "Archivos de volumen"),
+    "Original values of the whole volume with its geometry, for research software (3D Slicer, ITK-SNAP, FSL, SPM, ...). Not for diagnostic use.": (
+        "Valori originali dell'intero volume con la sua geometria, per software di ricerca (3D Slicer, ITK-SNAP, FSL, SPM, ...). Non per uso diagnostico.",
+        "Valeurs d'origine du volume entier avec sa géométrie, pour les logiciels de recherche (3D Slicer, ITK-SNAP, FSL, SPM, ...). Pas pour un usage diagnostique.",
+        "Originalwerte des gesamten Volumens mit seiner Geometrie, für Forschungssoftware (3D Slicer, ITK-SNAP, FSL, SPM, ...). Nicht für diagnostische Zwecke.",
+        "Valores originales de todo el volumen con su geometría, para software de investigación (3D Slicer, ITK-SNAP, FSL, SPM, ...). No apto para uso diagnóstico.",
+    ),
+    "{label}: colour images and videos are not written as volume files": (
+        "{label}: immagini a colori e video non vengono scritti come file di volume",
+        "{label} : les images en couleur et les vidéos ne sont pas écrites en fichiers de volume",
+        "{label}: Farbbilder und Videos werden nicht als Volumendateien geschrieben",
+        "{label}: las imágenes en color y los vídeos no se escriben como archivos de volumen",
+    ),
+    "{label}: orientation unknown; voxels written as stored": (
+        "{label}: orientamento sconosciuto; voxel scritti nell'ordine del file",
+        "{label} : orientation inconnue ; voxels écrits dans l'ordre du fichier",
+        "{label}: Ausrichtung unbekannt; Voxel in gespeicherter Reihenfolge geschrieben",
+        "{label}: orientación desconocida; vóxeles escritos en el orden del archivo",
+    ),
+    "{label}: separate captures are not a volume; not written as volume files": (
+        "{label}: acquisizioni separate, non un volume; non scritte come file di volume",
+        "{label} : captures séparées, pas un volume ; non écrites en fichiers de volume",
+        "{label}: getrennte Aufnahmen sind kein Volumen; nicht als Volumendateien geschrieben",
+        "{label}: capturas separadas, no un volumen; no se escriben como archivos de volumen",
+    ),
+    "{label}: slices are not evenly spaced along one line (several volumes, e.g. diffusion, or missing slices); not written as volume files": (
+        "{label}: le fette non sono equidistanti lungo una linea (più volumi, es. diffusione, o fette mancanti); non scritte come file di volume",
+        "{label} : les coupes ne sont pas régulièrement espacées sur une ligne (plusieurs volumes, p. ex. diffusion, ou coupes manquantes) ; non écrites en fichiers de volume",
+        "{label}: Schichten nicht gleichmäßig entlang einer Linie (mehrere Volumen, z. B. Diffusion, oder fehlende Schichten); nicht als Volumendateien geschrieben",
+        "{label}: los cortes no están espaciados uniformemente en una línea (varios volúmenes, p. ej. difusión, o cortes que faltan); no se escriben como archivos de volumen",
+    ),
+    "{label}: volume files are written once, from the acquired plane": (
+        "{label}: i file di volume si scrivono una sola volta, dal piano acquisito",
+        "{label} : les fichiers de volume sont écrits une seule fois, depuis le plan acquis",
+        "{label}: Volumendateien werden einmal geschrieben, aus der aufgenommenen Ebene",
+        "{label}: los archivos de volumen se escriben una sola vez, desde el plano adquirido",
+    ),
+    "{label}: {fmt} keeps no position or orientation; prefer NIfTI or NRRD": (
+        "{label}: {fmt} non conserva posizione né orientamento; preferisci NIfTI o NRRD",
+        "{label} : {fmt} ne conserve ni position ni orientation ; préférez NIfTI ou NRRD",
+        "{label}: {fmt} speichert weder Position noch Ausrichtung; besser NIfTI oder NRRD",
+        "{label}: {fmt} no conserva posición ni orientación; prefiera NIfTI o NRRD",
+    ),
 }
 
 CODES = ("it", "fr", "de", "es")

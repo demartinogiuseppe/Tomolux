@@ -61,6 +61,7 @@ from ..profiles import ExportOptions, all_profiles, load_profile, save_profile
 from ..reformat import available_planes, reformat
 from ..render import CT_PRESETS, Slab, render_frame, resolve_window, to_pil
 from ..security import safe_name
+from ..volume_export import VOLUME_FORMAT_NAMES
 from .anonymize_dialog import AnonymizeDialog
 from .layouts import LAYOUTS, LayoutController
 from .settings import Settings, SettingsDialog, apply_language, load_settings, save_settings
@@ -435,6 +436,20 @@ class ExportDialog(QDialog):
         self.auto.toggled.connect(self._auto_toggled)
         fmt_row.addWidget(self.auto)
         form.addRow(tr("Formats"), fmt_row)
+        vol_row = QHBoxLayout()
+        self.volume_formats: dict[str, QCheckBox] = {}
+        for f, text in VOLUME_FORMAT_NAMES.items():
+            cb = QCheckBox(text)
+            cb.setToolTip(
+                tr(
+                    "Original values of the whole volume with its geometry, for research software "
+                    "(3D Slicer, ITK-SNAP, FSL, SPM, ...). Not for diagnostic use."
+                )
+            )
+            self.volume_formats[f] = cb
+            vol_row.addWidget(cb)
+        vol_row.addStretch(1)
+        form.addRow(tr("Volume files"), vol_row)
 
         out_row = QHBoxLayout()
         self.outdir = QLineEdit(start_dir)
@@ -542,9 +557,11 @@ class ExportDialog(QDialog):
         )
 
     def apply_profile(self, opts: ExportOptions) -> None:
-        auto = opts.formats == ["auto"]
+        auto = "auto" in opts.formats
         self.auto.setChecked(auto)
         for f, cb in self.formats.items():
+            cb.setChecked(f in opts.formats)
+        for f, cb in self.volume_formats.items():
             cb.setChecked(f in opts.formats)
         self.depth_box.setCurrentIndex(max(0, self.depth_box.findData(opts.depth)))
         self.codec.setCurrentIndex(max(0, self.codec.findData(opts.video_codec)))
@@ -577,9 +594,10 @@ class ExportDialog(QDialog):
         self.profile.blockSignals(False)
 
     def chosen_formats(self) -> list[str]:
+        volume = [f for f, cb in self.volume_formats.items() if cb.isChecked()]
         if self.auto.isChecked():
-            return ["auto"]
-        return [f for f, cb in self.formats.items() if cb.isChecked()]
+            return ["auto", *volume]
+        return [f for f, cb in self.formats.items() if cb.isChecked()] + volume
 
 
 # --------------------------------------------------------------------------- main window

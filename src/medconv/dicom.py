@@ -192,6 +192,48 @@ def _orientation_vectors(ds: Dataset) -> list[float] | None:
     return values if len(values) == 6 else None
 
 
+def _position(value) -> list[float] | None:
+    try:
+        v = [float(x) for x in value] if value is not None else []
+    except (TypeError, ValueError):
+        return None
+    return v if len(v) == 3 and all(np.isfinite(v)) else None
+
+
+def _frame_positions(ds: Dataset, n: int) -> list[list[float] | None]:
+    """ImagePositionPatient of every frame of one file (enhanced multi-frame or classic)."""
+    if "PerFrameFunctionalGroupsSequence" in ds:
+        out = []
+        for k in range(n):
+            item = _functional(ds, "PlanePositionSequence", k)
+            out.append(_position(item.get("ImagePositionPatient")) if item is not None else None)
+        return out
+    return [_position(ds.get("ImagePositionPatient"))] + [None] * (n - 1)
+
+
+def geometry_info(positions: list[list[float] | None]) -> dict[str, object]:
+    """Volume origin and slice step (LPS, mm) from the positions of frames in stored order.
+
+    ``slice_vector`` is only given when the frames are evenly spaced along a line; a gantry
+    tilt is kept (the step need not be perpendicular to the image plane). Otherwise
+    ``uneven_slices`` is set: the frames are not one regular volume.
+    """
+    if not positions or positions[0] is None:
+        return {}
+    info: dict[str, object] = {"origin": positions[0]}
+    if len(positions) < 2 or any(p is None for p in positions):
+        return info
+    pts = np.asarray(positions, float)
+    step = (pts[-1] - pts[0]) / (len(pts) - 1)
+    length = float(np.linalg.norm(step))
+    expected = pts[0] + np.arange(len(pts))[:, None] * step
+    if length >= 1e-4 and float(np.abs(pts - expected).max()) <= max(0.01, 0.05 * length):
+        info["slice_vector"] = [float(v) for v in step]
+    else:  # repeated positions (several volumes, e.g. diffusion) or uneven gaps
+        info["uneven_slices"] = True
+    return info
+
+
 def _slice_spacing(ds: Dataset) -> float | None:
     for src in (ds, _functional(ds, "PixelMeasuresSequence", 0)):
         if src is None:
@@ -392,6 +434,7 @@ def load_dicom_file(path: Path) -> Series:
 
     frames, is_color = decode_dataset(ds)
     n = frames.shape[0]
+    info.update(geometry_info(_frame_positions(ds, n)))
     kind: Kind
     if n == 1:
         kind = "image"
@@ -620,6 +663,7 @@ def load_series(paths: list[Path], progress: Progress | None = None) -> list[Ser
             kind = "volume"
         info = _summary(first)
         info["frames"] = len(used)
+        info.update(geometry_info([_position(h.get("ImagePositionPatient")) for _, h in used]))
         result.append(
             Series(
                 label=_label(first, uid),

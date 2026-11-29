@@ -1,4 +1,4 @@
-"""Non-DICOM inputs: NIfTI/Analyze, ITK formats (NRRD, MetaImage, GIPL), Interfile, plain video.
+"""Non-DICOM inputs: NIfTI/Analyze, ITK formats (NRRD, MetaImage, GIPL), Interfile, ECAT 7, plain video.
 
 Volumes are reoriented so that every loader returns the same convention as DICOM
 axial stacks: slice index increases towards the head, image rows go anterior to
@@ -38,7 +38,7 @@ VIDEO_SUFFIXES = (
     ".hevc",
 )
 # Raw data files that belong to a header file next to them.
-COMPANION_SUFFIXES = (".img", ".img.gz", ".raw", ".zraw", ".i33", ".i00", ".a00", ".dat")
+COMPANION_SUFFIXES = (".img", ".img.gz", ".raw", ".zraw", ".i33", ".i00", ".a00", ".dat", ".v")
 
 
 def full_suffix(path: Path) -> str:
@@ -51,6 +51,19 @@ def full_suffix(path: Path) -> str:
 
 def _hash(text: str) -> str:
     return hashlib.sha1(text.encode()).hexdigest()[:8]
+
+
+ECAT_SUFFIXES = (".v",)
+# ECAT 7 main header file types holding images (2 image-16, 6 volume-8, 7 volume-16, 10 image-8)
+ECAT_IMAGE_TYPES = {2, 6, 7, 10}
+
+
+def is_ecat7(path: Path) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(7) == b"MATRIX7"
+    except OSError:
+        return False
 
 
 def is_interfile(path: Path) -> bool:
@@ -76,6 +89,8 @@ def detect(path: Path) -> str | None:
         return "itk"
     if suffix in VIDEO_SUFFIXES:
         return "video"
+    if suffix in ECAT_SUFFIXES and is_ecat7(path):
+        return "ecat"
     return None
 
 
@@ -118,6 +133,26 @@ def _volume_series(
 # --------------------------------------------------------------------------- NIfTI / Analyze
 
 
+def _lps(v) -> list[float]:
+    return [float(-v[0]), float(-v[1]), float(v[2])]
+
+
+def _ras_geometry(affine: np.ndarray, shape) -> dict[str, object]:
+    """Origin and direction cosines (LPS) of frames made by ``to_frames`` from a RAS+ volume.
+
+    Frame columns run along -x, rows along -y and slices along +z of the voxel grid.
+    """
+    nx, ny = int(shape[0]), int(shape[1])
+    ax, ay, az = affine[:3, 0], affine[:3, 1], affine[:3, 2]
+    origin = affine @ np.array([nx - 1, ny - 1, 0, 1.0])
+    unit = lambda v: v / (np.linalg.norm(v) or 1.0)  # noqa: E731
+    return {
+        "orientation_vectors": _lps(unit(-ax)) + _lps(unit(-ay)),
+        "origin": _lps(origin[:3]),
+        "slice_vector": _lps(az),
+    }
+
+
 def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
     import nibabel as nib
 
@@ -140,7 +175,7 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
     base = f"{fmt.upper()}_{_hash(str(path.resolve()))}"
     info: dict[str, object] = {"format": fmt, "dims": list(img.shape), "voxel_mm": zooms[:3]}
     if oriented:  # frames are radiological axial: columns -> patient left, rows -> posterior
-        info["orientation_vectors"] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+        info.update(_ras_geometry(np.asarray(img.affine, float), (*img.shape, 1, 1)))
 
     def to_frames(vol: np.ndarray) -> np.ndarray:
         # (x,y,z) RAS -> (z, rows=anterior..posterior, cols=right..left)
@@ -204,7 +239,10 @@ def load_itk(path: Path) -> list[Series]:
     fmt = full_suffix(path).lstrip(".").upper().replace(".GZ", "")
     info: dict[str, object] = {"format": fmt, "dims": list(img.GetSize()), "voxel_mm": sp[:3]}
     if oriented:
-        info["orientation_vectors"] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+        d = np.asarray(img.GetDirection(), float).reshape(3, 3)  # columns: i, j, k directions
+        info["orientation_vectors"] = [*map(float, d[:, 0]), *map(float, d[:, 1])]
+        info["origin"] = [float(v) for v in img.GetOrigin()]
+        info["slice_vector"] = [float(v) for v in d[:, 2] * sp[2]]
     label = f"{fmt}_{_hash(str(path.resolve()))}"
     if ncomp in (3, 4):
         arr = arr[..., :3]
@@ -358,6 +396,81 @@ def load_interfile(path: Path) -> list[Series]:
     ]
 
 
+# --------------------------------------------------------------------------- ECAT 7
+
+
+def check_ecat_mlist(path: Path) -> None:
+    """Refuse ECAT matrix lists that loop or point outside the file.
+
+    The list is a chain of 512-byte blocks starting at block 2; each block names the next
+    one, and 2 (or less) ends the chain. nibabel follows the chain without a limit, so a
+    file whose chain loops would make it read forever.
+    """
+    from nibabel import ecat
+
+    with open(path, "rb") as fh:
+        endian = ecat.EcatHeader.from_fileobj(fh).endianness
+        nblocks = path.stat().st_size // 512
+        block, seen = 2, set()
+        while True:
+            if block > nblocks or block in seen:
+                raise ValueError(f"{path.name}: damaged ECAT matrix list")
+            seen.add(block)
+            fh.seek((block - 1) * 512)
+            n_unused, nxt, _, n_rows = np.frombuffer(fh.read(16), dtype=np.dtype(np.int32).newbyteorder(endian))
+            if n_unused + n_rows != 31 or nxt <= 2:  # the same end conditions as nibabel
+                return
+            block = int(nxt)
+
+
+def load_ecat(path: Path) -> list[Series]:
+    """ECAT 7 image files (CTI/Siemens PET). Only technical fields of the header are used.
+
+    ECAT stores no patient orientation: frames keep the stored order (rows top to bottom)
+    and no orientation letters are shown.
+    """
+    from nibabel import ecat
+
+    check_ecat_mlist(path)
+    img: Any = ecat.load(str(path))
+    file_type = int(img.header["file_type"])
+    if file_type not in ECAT_IMAGE_TYPES:
+        raise ValueError(f"{path.name}: ECAT file type {file_type} is not an image (sinograms are not supported)")
+    shape = tuple(int(v) for v in img.shape) + (1,) * (4 - len(img.shape))
+    if float(np.prod(shape)) > path.stat().st_size:  # at least one byte per voxel is stored
+        raise ValueError(f"{path.name}: ECAT header declares more voxels than the file holds")
+    check_size(float(np.prod(shape)) * 4, "ECAT volume")
+    data = np.asarray(img.get_fdata(dtype=np.float32), dtype=np.float32).reshape(shape)
+    zooms = [abs(float(v)) for v in np.sqrt((np.asarray(img.affine, float)[:3, :3] ** 2).sum(axis=0))]
+    spacing = (zooms[2] or 1.0, zooms[1] or 1.0, zooms[0] or 1.0)
+    base = f"PT_ECAT_{_hash(str(path.resolve()))}"
+    units = img.header["data_units"].tobytes().split(b"\0", 1)[0].decode("ascii", "replace").strip()
+    info: dict[str, object] = {"format": "ECAT7", "dims": list(shape), "voxel_mm": zooms, "units": units or None}
+
+    def frames_of(vol: np.ndarray) -> np.ndarray:  # (x, y, z) -> (z, rows=y, cols=x)
+        return np.ascontiguousarray(vol.transpose(2, 1, 0))
+
+    out = [_volume_series(base, frames_of(data[..., 0]), spacing, info, path, modality="PT")]
+    if shape[3] > 1:  # dynamic study: the middle slice over time
+        durations = [float(img.get_subheaders().subheaders[k]["frame_duration"]) for k in range(shape[3])]
+        mean_ms = float(np.mean(durations)) if durations else 0.0
+        mid = shape[2] // 2
+        cine = np.ascontiguousarray(data[:, :, mid, :].transpose(2, 1, 0))
+        out.append(
+            _volume_series(
+                f"{base}_t",
+                cine,
+                spacing,
+                {**info, "note": f"slice {mid} over time"},
+                path,
+                modality="PT",
+                fps=1000.0 / mean_ms if mean_ms > 0 else None,
+                kind="cine",
+            )
+        )
+    return out
+
+
 # --------------------------------------------------------------------------- plain video
 
 
@@ -402,5 +515,6 @@ LOADERS = {
     "mgh": lambda p: load_nifti(p, "MGH"),
     "itk": load_itk,
     "interfile": load_interfile,
+    "ecat": load_ecat,
     "video": load_video,
 }

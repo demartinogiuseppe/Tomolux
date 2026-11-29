@@ -53,6 +53,8 @@ non mostra dati del paziente).
 - [ ] Una PET o scintigrafia: si apre in *hot iron*; l'esportazione PNG è ingrandita (non 128 px).
 - [ ] *Salva fotogramma* salva esattamente ciò che vedi (finestra, mappa colori, maschere).
 - [ ] Profilo **archive** su una TC: PNG a 16 bit + `.json`; ImageJ/Fiji li apre.
+- [ ] *File di volume → NIfTI* e *NRRD* su una TC: si aprono in 3D Slicer o ITK-SNAP con l'anatomia al posto giusto (lettere di orientamento coerenti con medconv) e i valori in HU.
+- [ ] Una RM di diffusione (se ne hai una): il messaggio dice che non è una pila regolare e non scrive il volume.
 
 ## 5. Anonimizzazione DICOM
 - [ ] *Anonimizza…* su un esame: i file prodotti si aprono in un altro viewer (es. Horos, RadiAnt, Weasis).

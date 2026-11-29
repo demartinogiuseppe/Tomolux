@@ -4,7 +4,8 @@
 
 Creates synthetic exams (no real data), converts them with the *built* command line tool
 and checks every result: images open, videos decode with the bundled ffmpeg, full-depth
-output gives back the original values, burned-in ultrasound text is removed, anonymized
+output and volume files (NIfTI, NRRD, Interfile) give back the original values, burned-in
+ultrasound text is removed, anonymized
 DICOM files carry no patient data, and the terms of use are stated.
 """
 
@@ -111,6 +112,8 @@ def main(argv: list[str]) -> int:
         run(app, "convert", str(root / "in" / "ct"), "-o", str(out / "cor"), "-p", "coronal", "-a", "-f", "png")
         run(app, "convert", str(root / "in"), "-o", str(out / "sheet"), "-f", "pdf", "-f", "sheet")
         run(app, "anonymize", str(root / "in"), "-o", str(out / "anon"))
+        vol = root / "vol"  # outside "out": checked on their own below
+        run(app, "convert", str(root / "in" / "ct"), "-o", str(vol), "-f", "nii", "-f", "nrrd", "-f", "interfile")
 
         files = [p for p in out.rglob("*") if p.is_file()]
         for p in files:
@@ -133,6 +136,20 @@ def main(argv: list[str]) -> int:
         pngs = sorted((out / "full").rglob("*.png"))
         back = np.stack([np.asarray(Image.open(p)) for p in pngs]).astype(float) * meta["slope"] + meta["intercept"]
         assert back.shape == hu.shape and np.array_equal(back, hu), "full-depth output differs from the input"
+        checks += 1
+
+        # volume files: original values and slice positions
+        import nibabel as nib
+        import SimpleITK as sitk
+
+        nii = nib.load(str(next(vol.rglob("*.nii.gz"))))
+        assert np.array_equal(np.asarray(nii.dataobj).transpose(2, 1, 0), hu), "NIfTI values differ"
+        assert abs(nii.affine[2, 3] - 0.0) < 1e-4 and abs(nii.affine[2, 2] - 2.0) < 1e-4, nii.affine
+        assert np.array_equal(sitk.GetArrayFromImage(sitk.ReadImage(str(next(vol.rglob("*.nrrd"))))), hu)
+        assert "not for diagnostic use" in next(vol.rglob("*.hv")).read_text()
+        for p in vol.rglob("*"):
+            if p.is_file() and p.suffix != ".gz":
+                assert b"SECRET" not in p.read_bytes(), p.name
         checks += 1
 
         # ultrasound: the burned-in header is black in every exported frame

@@ -175,6 +175,26 @@ Python and MATLAB read these files directly.
 For a PACS or another DICOM viewer, the **pacs** profile writes **DICOM Secondary
 Capture** files (format `dcm`), anonymous by default.
 
+### Volume files for research software
+
+For 3D Slicer, ITK-SNAP, FSL, SPM, AMIDE and similar programs, tick **Volume files** in
+*Export…* (or use `-f nii`, `-f nrrd`, `-f mha`, `-f analyze`, `-f interfile`). Each CT, MR,
+PET or NM volume becomes one file with all its original values and its position in the
+body:
+
+| Format | Files | Position and orientation |
+|---|---|---|
+| NIfTI | `.nii.gz` | yes (recommended) |
+| NRRD, MetaImage | `.nrrd`, `.mha` | yes |
+| Analyze 7.5 | `.hdr` + `.img` | no, spacing only (old format) |
+| Interfile 3.3 | `.hv` + `.v` | no, spacing only (nuclear medicine) |
+
+These files hold no patient data. Colour images, videos and reformatted planes are not
+written as volumes; neither are series that are not one regular stack of slices (e.g.
+diffusion MR with several volumes at the same positions): a message says so. medconv also
+*opens* ECAT 7 PET files (`.v`). These files are for research and teaching, **not for
+diagnostic use**.
+
 ## 7. Anonymized DICOM copies
 
 To give DICOM files to someone else (a colleague, a research project):

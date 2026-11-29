@@ -5,6 +5,37 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+### Added
+- **Volume files for research software**: formats `nii` (NIfTI-1, `.nii.gz`), `nrrd`,
+  `mha` (MetaImage), `analyze` (Analyze 7.5) and `interfile` (Interfile 3.3), in the command
+  line and in the player's export dialog (*Volume files*). They hold the original values
+  (integers when exact, otherwise 32-bit float) and, for NIfTI/NRRD/MetaImage, the exact
+  geometry: origin, direction cosines and slice step from the DICOM positions, oblique
+  planes and gantry tilt included. Cine loops are written as 4D files. Analyze and
+  Interfile keep the spacing only, with a message.
+- **ECAT 7** input (PET `.v` image files, through nibabel); dynamic studies give a volume
+  and a time cine.
+- DICOM series now record the volume origin and slice step; NIfTI and ITK inputs keep
+  their real direction cosines (oblique volumes get the right orientation letters).
+
+### Safety
+- Volume files carry no patient data (checked by tests on files with a patient name) and
+  state "not for diagnostic use". Series that are not one evenly spaced stack (several
+  volumes at the same positions, missing slices), colour images, videos and reformatted
+  planes are skipped with a message instead of being written with a wrong geometry.
+- Checked against dcm2niix on real CT, MR and PET exams: identical values (PET within
+  float32 precision; lossy 12-bit JPEG ±1 between decoders) and identical voxel positions.
+- Written from the public format specifications with nibabel (MIT) and SimpleITK
+  (Apache-2.0); no code of other converters is used. No new dependency.
+
+### Security
+- ECAT files are checked before nibabel reads them: a matrix list that loops or points
+  outside the file (which made the reader run out of memory) and headers declaring more
+  voxels than the file holds are refused. Found by a targeted fuzzing run; regression test
+  added. ECAT and volume export are part of `tools/fuzz.py`.
+
 ## [0.2.2] - 2026-11-22
 
 ### Added
@@ -141,7 +172,8 @@ First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and
   ffmpeg input whitelists, memory caps, terminal escapes).
 - `medconv selftest` / `medconv-view --self-test`.
 
-[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/demartinogiuseppe/MedConv/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/demartinogiuseppe/MedConv/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/demartinogiuseppe/MedConv/compare/v0.1.0...v0.2.0

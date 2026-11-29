@@ -160,7 +160,15 @@ def _volumes(tmp: Path) -> str:
     series, _ = load([tmp / "v.nii.gz", tmp / "v.nrrd"])
     if sorted(s.num_frames for s in series) != [4, 6]:
         raise AssertionError(f"unexpected volumes: {[s.shape for s in series]}")
-    return "NIfTI (nibabel), NRRD (SimpleITK)"
+    from .export import export_series
+    from .volume_export import VOLUME_FORMATS
+
+    nifti = next(s for s in series if s.info.get("format") == "NIfTI")
+    export_series(nifti, tmp / "vol", list(VOLUME_FORMATS))
+    back, _ = load([tmp / "vol"])
+    if len(back) != len(VOLUME_FORMATS) or any(not np.array_equal(np.asarray(b.frames), nifti.frames) for b in back):
+        raise AssertionError("volume files do not give back the original values")
+    return "NIfTI (nibabel), NRRD (SimpleITK); volume export: " + ", ".join(VOLUME_FORMATS)
 
 
 def _locales(_tmp: Path) -> str:

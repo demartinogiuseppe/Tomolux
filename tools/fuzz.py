@@ -129,6 +129,10 @@ def make_corpus(folder: Path) -> list[Path]:
         "!type of data := Dynamic\nimage duration (sec) := 0.5\n"
     )
     files.append(folder / "i.hv")
+    ecat = Path(nib.__file__).parent / "tests" / "data" / "tinypet.v"  # ECAT 7 sample shipped with nibabel
+    if ecat.is_file():
+        (folder / "e.v").write_bytes(ecat.read_bytes())
+        files.append(folder / "e.v")
     return files
 
 
@@ -177,7 +181,7 @@ def run_case(path: Path, outdir: Path) -> None:
     for s in series[:3]:
         try:
             render_frame(s, 0, mask=True)
-            export_series(s, outdir, ["png"], depth="8")
+            export_series(s, outdir, ["png", "nii", "interfile"], depth="8")
         except Exception:  # noqa: BLE001 - rejected cleanly
             pass
 
