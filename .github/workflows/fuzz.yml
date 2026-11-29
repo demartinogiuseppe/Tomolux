@@ -2,7 +2,7 @@ name: fuzz
 
 # Longer mutation fuzzing of the file readers (tools/fuzz.py). Weekly and on demand;
 # the pull-request test suite runs a short, fixed-seed version (tests/test_fuzz.py).
-# Manual only, to save Actions minutes. The weekly run was: schedule: [cron: "17 3 * * 0"]
+# Manual only, by the maintainer's choice: run it before every release. The weekly run was: schedule: [cron: "17 3 * * 0"]
 on:
   workflow_dispatch:
     inputs:

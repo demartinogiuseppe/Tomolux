@@ -8,6 +8,13 @@ Usa esami **tuoi** o di persone che hanno acconsentito, e lasciali fuori dalla r
 Se qualcosa va storto non mandare il file: manda la descrizione (`tomolux info CARTELLA`
 non mostra dati del paziente).
 
+## Prima della build: test su GitHub (manuali)
+I test su GitHub partono solo a mano, per scelta. Lanciali dopo ogni modifica al codice e
+sempre prima di una release:
+- [ ] *Actions → tests → Run workflow* (su `main`): lint, tipi e tutti i test su Windows, macOS e Linux. Deve finire in verde.
+- [ ] *Actions → fuzz → Run workflow* (40 minuti predefiniti): nessun *finding*.
+- [ ] Solo dopo: *Actions → build apps → Run workflow* con la versione (es. `v0.3.1`).
+
 ## 0. Preparazione
 - [ ] Scarica l'archivio per il tuo sistema dalla pagina della release (o da *Actions → build apps*) e scompattalo.
 - [ ] `tomolux selftest` stampa `all checks passed`.

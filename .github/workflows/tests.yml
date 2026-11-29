@@ -1,7 +1,8 @@
 name: tests
 
-# Manual only (Actions tab -> tests -> Run workflow), to save the Actions minutes of the
-# private repository. To run on every push again, add back:
+# Manual only, by the maintainer's choice (Actions tab -> tests -> Run workflow): run it after
+# every code change and before every release (docs/RELEASE_CHECKLIST.it.md). To run on
+# every push instead, add back:
 #   push: {branches: [main]}
 #   pull_request:
 on:
