@@ -78,5 +78,5 @@ coll = COLLECT(exe_gui, a_gui.binaries, a_gui.datas,
 
 if sys.platform == "darwin":
     app = BUNDLE(coll, name="tomolux.app", bundle_identifier="io.github.tomolux",
-                 info_plist={"NSHighResolutionCapable": True, "CFBundleShortVersionString": "0.3.0",
+                 info_plist={"NSHighResolutionCapable": True, "CFBundleShortVersionString": "0.3.1",
                              "LSApplicationCategoryType": "public.app-category.utilities"})

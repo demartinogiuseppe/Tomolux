@@ -268,6 +268,9 @@ tomolux convert EXAM/ -o out -f nii -f nrrd
 
 - **Exact values**: whole numbers are stored as 16/32-bit integers, others as 32-bit float;
   no window, colour map or resize, whatever `-d` says.
+- **Display window**: NIfTI and Analyze files carry the series' stored window as their
+  display range (`cal_min`/`cal_max`), so they open with the same contrast; Tomolux reads
+  this range back from any NIfTI/Analyze file.
 - **Exact geometry** (NIfTI, NRRD, MetaImage): origin, direction cosines and slice step
   from the DICOM positions, oblique planes and gantry tilt included. Checked against
   dcm2niix on real CT, MR and PET exams (same values, same positions).

@@ -191,7 +191,8 @@ e la sua posizione nel corpo:
 | Analyze 7.5 | `.hdr` + `.img` | no, solo la spaziatura (formato vecchio) |
 | Interfile 3.3 | `.hv` + `.v` | no, solo la spaziatura (medicina nucleare) |
 
-Questi file non contengono dati del paziente. Immagini a colori, video e piani ricostruiti
+I file NIfTI conservano anche la finestra che vedi (es. TC 40/400), così si aprono con lo
+stesso contrasto. Questi file non contengono dati del paziente. Immagini a colori, video e piani ricostruiti
 non vengono scritti come volumi, e nemmeno le serie che non sono un'unica pila regolare di
 fette (es. RM di diffusione con più volumi nelle stesse posizioni): un messaggio lo segnala.
 Tomolux inoltre *apre* i file PET ECAT 7 (`.v`). Questi file servono per ricerca e didattica,

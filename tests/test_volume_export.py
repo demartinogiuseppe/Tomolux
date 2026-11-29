@@ -257,3 +257,31 @@ def test_ecat_looping_matrix_list_is_refused(tmp_path):
     bad.write_bytes(bytes(data))
     with pytest.warns(UserWarning, match="damaged ECAT matrix list"):
         assert load([bad])[0] == []
+
+
+def test_stored_window_travels_in_nifti_and_analyze(oblique, tmp_path):
+    """CT C 40 / W 400 becomes cal_min -160 / cal_max 240 and is the window again on reload."""
+    s, _, _ = oblique
+    s.default_window = (40.0, 400.0)
+    export_series(s, tmp_path, ["nii", "analyze"])
+    img = nib.load(str(tmp_path / f"{s.label}.nii.gz"))
+    assert (float(img.header["cal_min"]), float(img.header["cal_max"])) == (-160.0, 240.0)
+    for name in (f"{s.label}.nii.gz", f"{s.label}.hdr"):
+        back = load([tmp_path / name])[0][0]
+        assert back.default_window == pytest.approx((40.0, 400.0)), name
+
+
+def test_no_stored_window_leaves_the_range_empty(oblique, tmp_path):
+    s, _, _ = oblique
+    s.default_window = None
+    export_series(s, tmp_path, ["nii"])
+    img = nib.load(str(tmp_path / f"{s.label}.nii.gz"))
+    assert float(img.header["cal_min"]) == 0.0 == float(img.header["cal_max"])
+    assert load([tmp_path / f"{s.label}.nii.gz"])[0][0].default_window is None
+
+
+def test_foreign_nifti_display_range_is_used(tmp_path):
+    img = nib.Nifti1Image(np.zeros((4, 4, 3), np.int16), np.eye(4))
+    img.header["cal_min"], img.header["cal_max"] = 0, 80  # e.g. a brain window
+    nib.save(img, tmp_path / "b.nii.gz")
+    assert load([tmp_path / "b.nii.gz"])[0][0].default_window == pytest.approx((40.0, 80.0))

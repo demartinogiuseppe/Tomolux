@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-11-29
+
+### Added
+- **Display window in NIfTI and Analyze files**: the series' stored window (e.g. CT
+  C 40 / W 400) is written as the standard display range `cal_min`/`cal_max`
+  (here -160 … 240), so the file opens with the same contrast in Tomolux and in viewers
+  that use these fields. Tomolux also uses `cal_min`/`cal_max` of NIfTI/Analyze files made
+  elsewhere as their initial window. The voxel values are unchanged.
+
 ## [0.3.0] - 2026-11-29
 
 ### Changed
@@ -181,7 +190,8 @@ First release, with standalone apps for Windows (x64), macOS (Apple Silicon) and
   ffmpeg input whitelists, memory caps, terminal escapes).
 - `medconv selftest` / `medconv-view --self-test`.
 
-[Unreleased]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.2.2...v0.3.0
 [0.2.2]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/demartinogiuseppe/Tomolux/compare/v0.2.0...v0.2.1

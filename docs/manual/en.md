@@ -189,7 +189,8 @@ body:
 | Analyze 7.5 | `.hdr` + `.img` | no, spacing only (old format) |
 | Interfile 3.3 | `.hv` + `.v` | no, spacing only (nuclear medicine) |
 
-These files hold no patient data. Colour images, videos and reformatted planes are not
+NIfTI files also keep the window you see (e.g. CT 40/400), so they open with the same
+contrast. These files hold no patient data. Colour images, videos and reformatted planes are not
 written as volumes; neither are series that are not one regular stack of slices (e.g.
 diffusion MR with several volumes at the same positions): a message says so. Tomolux also
 *opens* ECAT 7 PET files (`.v`). These files are for research and teaching, **not for

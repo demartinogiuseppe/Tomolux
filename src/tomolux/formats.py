@@ -153,6 +153,17 @@ def _ras_geometry(affine: np.ndarray, shape) -> dict[str, object]:
     }
 
 
+def _header_window(header) -> tuple[float, float] | None:
+    """Display range of NIfTI/Analyze headers (cal_min/cal_max) as a (center, width) window."""
+    try:
+        lo, hi = float(header["cal_min"]), float(header["cal_max"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (np.isfinite(lo) and np.isfinite(hi) and hi > lo):
+        return None
+    return (lo + hi) / 2, hi - lo
+
+
 def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
     import nibabel as nib
 
@@ -182,11 +193,15 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
         return np.ascontiguousarray(vol.transpose(2, 1, 0)[:, ::-1, ::-1])
 
     spacing = (zooms[2], zooms[1], zooms[0])
+    window = _header_window(img.header)
     if data.ndim == 3 or data.shape[3] == 1:
-        return [_volume_series(base, to_frames(data[..., 0] if data.ndim == 4 else data), spacing, info, path)]
+        single = _volume_series(base, to_frames(data[..., 0] if data.ndim == 4 else data), spacing, info, path)
+        single.default_window = window
+        return [single]
 
     # 4D: first time point as a volume + the middle slice over time as a cine loop.
     out = [_volume_series(base, to_frames(data[..., 0]), spacing, info, path)]
+    out[0].default_window = window
     tr = zooms[3] if len(img.shape) > 3 else 0
     try:
         t_unit = img.header.get_xyzt_units()[1]
@@ -203,6 +218,7 @@ def load_nifti(path: Path, fmt: str = "NIfTI") -> list[Series]:
             f"{base}_t", cine, spacing, {**info, "note": f"slice {mid} over time"}, path, fps=fps, kind="cine"
         )
     )
+    out[-1].default_window = window
     return out
 
 

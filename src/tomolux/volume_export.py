@@ -44,6 +44,21 @@ VOLUME_FORMAT_NAMES = {
     "interfile": "Interfile 3.3",
 }
 NOTE = "Tomolux research export, not for diagnostic use"
+Window = tuple[float, float] | None  # (center, width) stored with the series, e.g. CT C 40 / W 400
+
+
+def display_range(window: Window) -> tuple[float, float] | None:
+    """The stored window as the (cal_min, cal_max) display range of NIfTI/Analyze headers."""
+    if window is None or not window[1] > 0:
+        return None
+    center, width = (float(v) for v in window)
+    return center - width / 2, center + width / 2
+
+
+def _set_display_range(header, window: Window) -> None:
+    rng = display_range(window)
+    if rng is not None:
+        header["cal_min"], header["cal_max"] = rng
 
 
 @dataclass
@@ -159,7 +174,7 @@ def write_volume(series: Series, outdir: Path, label: str, fmt: str, mask: bool,
             )
     fps = (series.fps or 1.0) if series.kind == "cine" else None  # time frames: 4D
     writer = {"nii": _nifti, "nrrd": _itk, "mha": _itk, "analyze": _analyze, "interfile": _interfile}[fmt]
-    return writer(frames, geo, outdir, label, fmt, fps)
+    return writer(frames, geo, outdir, label, fmt, fps, series.default_window)
 
 
 # --------------------------------------------------------------------------- writers
@@ -171,7 +186,9 @@ def _grid(frames: np.ndarray, fps: float | None) -> np.ndarray:
     return vol[:, :, np.newaxis, :] if fps is not None else vol
 
 
-def _nifti(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None) -> list[Path]:
+def _nifti(
+    frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None, window: Window = None
+) -> list[Path]:
     import nibabel as nib
 
     dtype = storage_dtype(frames)
@@ -187,13 +204,16 @@ def _nifti(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float
         hdr.set_zooms(zooms)
     hdr["descrip"] = NOTE.encode()
     hdr["aux_file"] = b""
+    _set_display_range(hdr, window)  # viewers that honour cal_min/cal_max open with the same contrast
     hdr["db_name"] = b""
     dst = output_path(outdir, f"{label}.nii.gz")
     nib.save(img, str(dst))
     return [dst]
 
 
-def _itk(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None) -> list[Path]:
+def _itk(
+    frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None, window: Window = None
+) -> list[Path]:
     import SimpleITK as sitk
 
     dtype = storage_dtype(frames)
@@ -216,7 +236,9 @@ def _itk(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float |
     return [dst]
 
 
-def _analyze(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None) -> list[Path]:
+def _analyze(
+    frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None, window: Window = None
+) -> list[Path]:
     """Analyze 7.5 has no orientation: axes are put in the order SPM/FSL assume (LAS)."""
     import nibabel as nib
 
@@ -236,6 +258,7 @@ def _analyze(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: flo
     img.header.set_zooms(z)
     img.header["descrip"] = NOTE.encode()
     img.header["db_name"] = b""
+    _set_display_range(img.header, window)
     dst = output_path(outdir, f"{label}.hdr")
     nib.save(img, str(dst))
     return [dst, dst.with_suffix(".img")]
@@ -249,7 +272,9 @@ _INTERFILE_TYPES = {
 }
 
 
-def _interfile(frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None) -> list[Path]:
+def _interfile(
+    frames, geo: Geometry, outdir: Path, label: str, fmt: str, fps: float | None, window: Window = None
+) -> list[Path]:
     """Interfile 3.3 header (.hv) and raw little-endian data (.v), keys as in the public spec."""
     from . import __version__
 
