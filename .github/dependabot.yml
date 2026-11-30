@@ -7,14 +7,17 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Qt is updated by hand: PySide6-Essentials and shiboken6 must always have the same
+    # version (Dependabot bumped shiboken6 alone twice), and a new Qt also changes the Qt
+    # sources attached to releases. To update: change both pins in packaging/constraints.txt,
+    # then run tests and a "build apps" run before releasing.
+    ignore:
+      - dependency-name: "shiboken6"
+      - dependency-name: "PySide6*"
+      - dependency-name: "pyside6*"
     groups:
-      # PySide6 and shiboken6 must always have the same version, and a new Qt also changes
-      # the Qt sources attached to releases: they move together, in their own pull request.
-      qt:
-        patterns: ["PySide6*", "shiboken6"]
       python-dependencies:
         patterns: ["*"]
-        exclude-patterns: ["PySide6*", "shiboken6"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
