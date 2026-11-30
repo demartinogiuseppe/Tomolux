@@ -26,7 +26,7 @@ PDF contact sheets, DICOM Secondary Capture and, for research software, volume f
 > [terms of use](DISCLAIMER.md) ([italiano](docs/DISCLAIMER.it.md)). See also
 > [docs/LEGAL.md](docs/LEGAL.md).
 
-![The Tomolux player (synthetic CT phantom)](docs/manual/img/player.png)
+![Tomolux in 30 seconds: CT scrolling, coronal and 3-plane views, burned-in ultrasound text hidden, export (synthetic data)](docs/img/demo.gif)
 
 ## Status
 
