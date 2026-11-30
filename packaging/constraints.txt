@@ -13,5 +13,5 @@ pylibjpeg==2.1.0
 pylibjpeg-openjpeg==2.6.0
 PySide6_Essentials==6.11.3
 python-gdcm==3.2.6
-shiboken6==6.11.3
+shiboken6==6.12.0
 simpleitk==2.5.8
