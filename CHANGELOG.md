@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `tools/demo_video_public.py`: demo video on real, openly licensed exams from the NCI
+  Imaging Data Commons (CC BY 3.0/4.0, already de-identified, not stored in the
+  repository), ending with the attribution the licences require.
+
+### Changed
+- imageio-ffmpeg 0.8.2, packaging 26.4; GitHub Actions cache v6. Qt is no longer
+  updated by Dependabot (PySide6 and shiboken6 must move together).
+
 ## [0.3.1] - 2026-11-29
 
 ### Added
