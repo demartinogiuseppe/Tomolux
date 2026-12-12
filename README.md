@@ -26,7 +26,16 @@ PDF contact sheets, DICOM Secondary Capture and, for research software, volume f
 > [terms of use](DISCLAIMER.md) ([italiano](docs/DISCLAIMER.it.md)). See also
 > [docs/LEGAL.md](docs/LEGAL.md).
 
-![Tomolux in 30 seconds: CT scrolling, coronal and 3-plane views, burned-in ultrasound text hidden, export (synthetic data)](docs/img/demo.gif)
+![Tomolux in 36 seconds: chest CT scrolling, coronal and 3-plane views, PET colour map, ultrasound text outside the image hidden, export](docs/img/demo.gif)
+
+<sub>Demo images: public, de-identified datasets from the
+[NCI Imaging Data Commons](https://imaging.datacommons.cancer.gov) (Fedorov et al., RadioGraphics 2023):
+CT from [LIDC-IDRI](https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX) and PET from
+[ACRIN-NSCLC-FDG-PET](https://doi.org/10.7937/tcia.2019.30ilqfcl), both
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/); ultrasound from
+[B-mode and CEUS Liver](https://doi.org/10.7937/TCIA.2021.V4Z7-TC39),
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Shown in Tomolux (windowed, resliced,
+colour-mapped, resized, masked); no endorsement by the data providers is implied.</sub>
 
 ## Status
 
